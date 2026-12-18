@@ -16,47 +16,21 @@ from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "vendor"))
 import sources
+from store import Store
 
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
-ARTWORK = json.loads((ROOT / "artwork.json").read_text())
 DATA = Path(os.getenv("DATA_DIR", ROOT / "data"))
-DATA.mkdir(exist_ok=True, parents=True)
 LOCK = threading.RLock()
 refreshing = threading.Lock()
-
-
-def read(name, default):
-    file = DATA / name
-    return json.loads(file.read_text()) if file.exists() else default
-
-
-def save(name, state):
-    tmp = DATA / (name + ".tmp")
-    tmp.write_text(json.dumps(state, ensure_ascii=False))
-    tmp.replace(DATA / name)
-
-
-catalog = json.loads((ROOT / "catalogue.json").read_text())
-for key, existing in read("catalogue.json", {}).items():
-    if key not in catalog:
-        catalog[key] = existing
-        continue
-    # Keep newer publication dates and user-added seasons over bundled data.
-    seed = catalog[key]
-    books = {b["isbn"]: b for b in seed["books"]}
-    for b in existing["books"]:
-        if b["isbn"] in books and b["date"] == books[b["isbn"]]["date"]:
-            b["image"] = books[b["isbn"]]["image"]
-        books[b["isbn"]] = b
-    seed["books"] = sorted(
-        books.values(), key=lambda b: (b["kind"] != seed["kind"], float(b["n"]))
-    )
-    seed["seasons"].extend(existing["seasons"][len(seed["seasons"]) :])
-    for field in ("partial", "checked"):
-        if field in existing:
-            seed[field] = existing[field]
-personal = read("library.json", dict(following=[], owned=[], watched=[]))
+# Only used to convert a pre-SQLite library on first start. See README.
+LEGACY_ARTWORK = ROOT / "legacy" / "artwork.json"
+legacy_artwork = (
+    json.loads(LEGACY_ARTWORK.read_text()) if LEGACY_ARTWORK.exists() else {}
+)
+STORE = Store(DATA, legacy_artwork)
+catalog = STORE.load_catalog()
+personal = STORE.load_personal()
 cache = {}
 
 
@@ -91,7 +65,7 @@ def refresh():
                 catalog[key].update(
                     books=books, partial=partial, checked=int(time.time())
                 )
-                save("catalogue.json", catalog)
+                STORE.save_series(key, catalog[key])
     finally:
         refreshing.release()
 
@@ -104,6 +78,7 @@ def schedule():
                 for k in personal["following"]
                 if k not in checking
             )
+            STORE.backup_if_due()
         if due:
             refresh()
         time.sleep(1800)
@@ -112,8 +87,9 @@ def schedule():
 def mark(key, items, on):
     current = set(personal[key])
     edited = sorted(current.union(items) if on else current.difference(items))
-    save("library.json", {**personal, key: edited})
-    personal[key] = edited
+    updated = {**personal, key: edited}
+    STORE.save_personal(updated)
+    personal.update(updated)
 
 
 def anime_info(aid, dub, number=1):
@@ -196,7 +172,7 @@ def add_series(data):
             )
         key = uuid4().hex[:12]
         catalog[key] = s
-        save("catalogue.json", catalog)
+        STORE.save_series(key, s)
         mark("following", [key], True)
     return {"id": key}
 
@@ -237,11 +213,12 @@ def import_print(key):
             if series.get("provider"):
                 catalog[key]["provider"] = series["provider"]
             catalog[key].update(books=books, partial=partial, checked=int(time.time()))
-            save("catalogue.json", catalog)
+            STORE.save_series(key, catalog[key])
     except Exception as exc:
         print("UK print search failed", key, exc, flush=True)
         with LOCK:
             catalog[key]["partial"] = True
+            STORE.save_series(key, catalog[key])
     finally:
         with LOCK:
             checking.discard(key)
@@ -297,7 +274,7 @@ def quick_add(data):
                 series.update(info)
             poster["number"] = len(series["seasons"]) + 1
             series["seasons"].append(poster)
-            save("catalogue.json", catalog)
+            STORE.save_series(season_key, series)
             return {"id": season_key}
         for key, series in catalog.items():
             if sources.search_key(hit["title"]) == sources.search_key(
@@ -321,16 +298,29 @@ def quick_add(data):
             poster=hit["poster"],
             seasons=[poster] if poster else [],
         )
-        save("catalogue.json", catalog)
+        STORE.save_series(key, catalog[key])
         mark("following", [key], True)
         checking.add(key)
     threading.Thread(target=import_print, args=(key,), daemon=True).start()
     return {"id": key}
 
 
+def export_library():
+    with LOCK:
+        return STORE.export_payload(copy.deepcopy(catalog), copy.deepcopy(personal))
+
+
+def import_library(payload):
+    with LOCK:
+        added = STORE.import_payload(payload, catalog, personal)
+        return dict(added=added, library=copy.deepcopy(personal))
+
+
 def action(path, d):
     if path == "search":
         return search(d["query"])
+    if path == "import":
+        return import_library(d)
     if path == "pick":
         return quick_add(d)
     if path == "refresh":
@@ -394,12 +384,12 @@ def action(path, d):
             s.update(meta)
         poster["number"] = len(s["seasons"]) + 1
         s["seasons"].append(poster)
-        save("catalogue.json", catalog)
+        STORE.save_series(key, s)
     return {}
 
 
 class Handler(BaseHTTPRequestHandler):
-    def send(self, obj, status=200, ctype="application/json"):
+    def send(self, obj, status=200, ctype="application/json", filename=None):
         data = (
             obj
             if isinstance(obj, bytes)
@@ -408,6 +398,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
+        if filename:
+            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
         self.send_header(
             "Cache-Control",
             "public, max-age=86400" if ctype.startswith("image/") else "no-store",
@@ -424,18 +416,12 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path == "/api/library":
             return self.send(snapshot())
+        if path == "/api/export":
+            stamp = date.today().isoformat()
+            return self.send(
+                export_library(), filename=f"shelfcheck-export-{stamp}.json"
+            )
         f = (WEB / ("index.html" if path == "/" else path.lstrip("/"))).resolve()
-        # A source checkout contains image references only. Prefer local copies
-        # when present, otherwise redirect only known filenames to their source.
-        if path.startswith("/images/") and not f.is_file():
-            target = ARTWORK.get(path.removeprefix("/images/"), "")
-            if target.startswith("https://"):
-                self.send_response(302)
-                self.send_header("Location", target)
-                self.send_header("Referrer-Policy", "no-referrer")
-                self.send_header("Content-Length", "0")
-                self.end_headers()
-                return
         if WEB not in f.parents or not f.is_file():
             return self.send_error(404)
         self.send(
@@ -451,7 +437,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(403)
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if not 1 <= length <= 32768:
+            limit = 20_000_000 if self.path == "/api/import" else 32768
+            if not 1 <= length <= limit:
                 raise ValueError("Invalid request")
             data = json.loads(self.rfile.read(length))
             self.send(action(self.path.removeprefix("/api/"), data))

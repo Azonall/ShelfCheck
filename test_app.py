@@ -1,25 +1,88 @@
 import copy
 import json
+import os
+import sqlite3
 import tempfile
 import unittest
 from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-import app
-import sources
+# Keep the module-level database out of the project folder during tests.
+os.environ.setdefault("DATA_DIR", tempfile.mkdtemp(prefix="shelfcheck-test-"))
+
+import app  # noqa: E402
+import sources  # noqa: E402
+import store  # noqa: E402
+from store import Store  # noqa: E402
+
+
+def isbn13(stem):
+    """Return a valid ISBN-13 for a 12-digit stem."""
+    total = sum(int(d) * (1 if i % 2 == 0 else 3) for i, d in enumerate(stem))
+    return stem + str((10 - total % 10) % 10)
+
+
+def book(number, kind, isbn, when):
+    return dict(
+        n=str(number),
+        kind=kind,
+        isbn=isbn,
+        date=when,
+        source="https://example.test/" + isbn,
+        image="https://example.test/cover-" + isbn + ".jpg",
+    )
+
+
+def fixture():
+    """A small invented series, so tests never depend on real catalogue data."""
+    return {
+        "alya": dict(
+            title="Test Series",
+            kind="novel",
+            genres=[],
+            books=[
+                book(n, "novel", isbn13("97800000001" + str(n)), "2020-01-0" + str(n))
+                for n in range(1, 4)
+            ],
+            seasons=[
+                dict(number=1, image="https://example.test/s1.jpg", dub=None, al=1001),
+                dict(
+                    number=2,
+                    image="https://example.test/al181641.jpg",
+                    dub=None,
+                    al=181641,
+                    upcoming=True,
+                ),
+            ],
+        ),
+        "one": dict(
+            title="Other Series",
+            kind="manga",
+            genres=[],
+            books=[book(1, "manga", isbn13("978000000100"), "2020-02-01")],
+            seasons=[],
+        ),
+    }
 
 
 class LibraryTests(unittest.TestCase):
     def setUp(self):
-        contents = copy.deepcopy(app.catalog)
+        contents = fixture()
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
+        database = Store(Path(temp.name))
+        self.addCleanup(database.close)
+        for key, series in contents.items():
+            database.save_series(key, series)
+        personal = dict(following=["alya"], owned=[], watched=[])
+        database.save_personal(personal)
         context = patch.multiple(
             app,
             DATA=Path(temp.name),
+            STORE=database,
             catalog=contents,
-            personal=dict(following=["alya"], owned=[], watched=[]),
+            personal=personal,
             cache={},
             suggestions={},
             checking=set(),
@@ -29,36 +92,13 @@ class LibraryTests(unittest.TestCase):
         self.series = contents["alya"]
         self.ids = [b["isbn"] for b in self.series["books"][:3]]
 
-    def test_isbns_images_dates(self):
-        for series in json.loads((app.ROOT / "catalogue.json").read_text()).values():
-            for book in series["books"]:
-                self.assertTrue(sources.valid(book["isbn"]))
-                self.assertIn(book["isbn"], book["source"])
-                date.fromisoformat(book["date"])
-                self.assertTrue(
-                    book["source"].startswith((sources.HUK + "/", sources.PORT))
-                )
-            for path in [
-                series.get("banner"),
-                series.get("logo"),
-                *(card["image"] for card in series["books"] + series["seasons"]),
-            ]:
-                if path:
-                    self.assertTrue(path.startswith("/images/"), path)
-                    self.assertTrue(
-                        app.ARTWORK[path.removeprefix("/images/")].startswith(
-                            "https://"
-                        ),
-                        path,
-                    )
-
     def test_bulk_and_independent_watched(self):
         app.action("own", dict(id="alya", items=self.ids, on=True))
         app.action("watch", dict(id="alya", number=1, on=True))
         app.action("own", dict(id="alya", items=self.ids[:1], on=False))
         app.action("follow", dict(id="alya", on=False))
         self.assertEqual(
-            app.read("library.json", {}),
+            app.STORE.load_personal(),
             dict(following=[], owned=sorted(self.ids[1:]), watched=["alya-1"]),
         )
 
@@ -74,7 +114,7 @@ class LibraryTests(unittest.TestCase):
     def test_refresh_never_writes_personal_data(self):
         app.action("own", dict(id="alya", items=self.ids, on=True))
         app.action("watch", dict(id="alya", number=1, on=True))
-        before = (app.DATA / "library.json").read_bytes()
+        before = app.STORE.load_personal()
         books = copy.deepcopy(self.series["books"])
         books[0]["date"] = "2023-01-01"
         with patch.object(sources, "discover", return_value=(books, False)) as lookup:
@@ -85,7 +125,7 @@ class LibraryTests(unittest.TestCase):
             app.catalog["alya"]["books"] = []
             app.refresh()
             self.assertTrue(self.series["partial"])
-        self.assertEqual(before, (app.DATA / "library.json").read_bytes())
+        self.assertEqual(before, app.STORE.load_personal())
 
     def test_failed_sync_keeps_previous_catalogue(self):
         old = copy.deepcopy(self.series["books"])
@@ -215,7 +255,7 @@ class LibraryTests(unittest.TestCase):
                 app.import_print(key)
             self.assertNotIn(key, app.checking)
 
-    def test_quick_season_respects_starter_posters(self):
+    def test_quick_season_rejects_existing_season(self):
         hit = dict(
             title="Alya season 2",
             kind="anime",
@@ -234,6 +274,141 @@ class LibraryTests(unittest.TestCase):
                     "pick", dict(query="Alya", title="Alya season 2", seasonOf="alya")
                 )
             self.assertEqual(len(app.catalog["alya"]["seasons"]), 2)
+
+
+class StorageTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.dir = Path(temp.name)
+
+    def legacy_files(self, catalogue, library):
+        (self.dir / "catalogue.json").write_text(json.dumps(catalogue))
+        (self.dir / "library.json").write_text(json.dumps(library))
+
+    def test_fresh_install_starts_empty(self):
+        database = Store(self.dir)
+        self.addCleanup(database.close)
+        self.assertEqual(database.load_catalog(), {})
+        self.assertEqual(
+            database.load_personal(), dict(following=[], owned=[], watched=[])
+        )
+        self.assertEqual(database.version(), store.LATEST)
+        self.assertTrue((self.dir / store.DB_NAME).exists())
+
+    def test_repository_ships_no_personal_or_starter_data(self):
+        root = app.ROOT
+        self.assertFalse((root / "catalogue.json").exists())
+        for name in ("library.json", "shelfcheck.sqlite3"):
+            self.assertFalse((root / name).exists(), name)
+        self.assertTrue((root / "legacy" / "artwork.json").exists())
+
+    def test_legacy_import_converts_and_keeps_originals(self):
+        catalogue = fixture()
+        catalogue["alya"]["banner"] = "/images/alya.jpg"
+        catalogue["alya"]["books"][0]["image"] = "/images/unknown.jpg"
+        self.legacy_files(
+            catalogue, dict(following=["alya"], owned=["9780000000001"], watched=[])
+        )
+        artwork = {"alya.jpg": "https://example.test/alya.jpg"}
+        database = Store(self.dir, artwork)
+        self.addCleanup(database.close)
+        self.assertEqual(database.load_catalog()["alya"]["banner"], artwork["alya.jpg"])
+        self.assertEqual(
+            database.load_catalog()["alya"]["books"][0]["image"], "/images/unknown.jpg"
+        )
+        self.assertEqual(database.load_personal()["owned"], ["9780000000001"])
+        copies = list((self.dir / store.BACKUP_DIR).glob("pre-import-*/*.json"))
+        self.assertEqual(len(copies), 2)
+        self.assertTrue((self.dir / "library.json").exists())
+        database.close()
+        again = Store(self.dir, artwork)
+        self.addCleanup(again.close)
+        self.assertEqual(len(again.load_catalog()), 2)
+
+    def test_schema_upgrade_backs_up_first(self):
+        database = Store(self.dir)
+        database.close()
+        upgraded = {**store.MIGRATIONS, 2: "CREATE TABLE extra (x TEXT);"}
+        with patch.multiple(store, MIGRATIONS=upgraded, LATEST=2):
+            reopened = Store(self.dir)
+            self.addCleanup(reopened.close)
+            self.assertEqual(reopened.version(), 2)
+        backups = list((self.dir / store.BACKUP_DIR).glob("pre-migrate-*.sqlite3"))
+        self.assertEqual(len(backups), 1)
+        old = sqlite3.connect(backups[0])
+        try:
+            self.assertEqual(old.execute("PRAGMA user_version").fetchone()[0], 1)
+        finally:
+            old.close()
+
+    def test_export_import_merges_without_removing_data(self):
+        source = Store(self.dir / "a")
+        self.addCleanup(source.close)
+        catalog = fixture()
+        personal = dict(following=["alya"], owned=["9780000000001"], watched=[])
+        for key, series in catalog.items():
+            source.save_series(key, series)
+        source.save_personal(personal)
+        payload = json.loads(json.dumps(source.export_payload(catalog, personal)))
+
+        target = Store(self.dir / "b")
+        self.addCleanup(target.close)
+        local_catalog = {"one": fixture()["one"]}
+        local = dict(following=["one"], owned=["9780000000100"], watched=["one-1"])
+        target.save_series("one", local_catalog["one"])
+        target.save_personal(local)
+        added = target.import_payload(payload, local_catalog, local)
+        self.assertEqual(added, 1)
+        self.assertEqual(set(local_catalog), {"one", "alya"})
+        self.assertEqual(target.load_personal()["owned"], ["9780000000001", "9780000000100"])
+        self.assertEqual(target.load_personal()["following"], ["one", "alya"])
+        self.assertEqual(target.load_personal()["watched"], ["one-1"])
+        self.assertEqual(len(list((self.dir / "b" / store.BACKUP_DIR).glob("pre-import-*"))), 1)
+        target.import_payload(payload, local_catalog, local)
+        self.assertEqual(target.load_personal()["following"], ["one", "alya"])
+
+    def test_import_rejects_foreign_or_malformed_files(self):
+        database = Store(self.dir)
+        self.addCleanup(database.close)
+        catalog, personal = {}, dict(following=[], owned=[], watched=[])
+        bad = [
+            {"format": "other", "format_version": 1, "series": {}, "library": {}},
+            {"format": "shelfcheck", "format_version": 9, "series": {}, "library": {}},
+            {
+                "format": "shelfcheck",
+                "format_version": 1,
+                "series": {"../evil": {"title": "x", "kind": "manga"}},
+                "library": {},
+            },
+            {
+                "format": "shelfcheck",
+                "format_version": 1,
+                "series": {"ok": {"title": "x", "kind": "video"}},
+                "library": {},
+            },
+            ["not", "an", "object"],
+        ]
+        for payload in bad:
+            with self.subTest(payload=payload):
+                with self.assertRaises(ValueError):
+                    database.import_payload(payload, catalog, personal)
+        self.assertEqual(catalog, {})
+
+    def test_daily_backup_is_pruned(self):
+        database = Store(self.dir)
+        self.addCleanup(database.close)
+        folder = self.dir / store.BACKUP_DIR
+        folder.mkdir(exist_ok=True)
+        for path in folder.glob("daily-*.sqlite3"):
+            path.unlink()
+        for n in range(store.DAILY_KEEP + 3):
+            path = folder / f"daily-2000010{n:02d}-000000.sqlite3"
+            path.write_bytes(b"")
+            os.utime(path, (1, 1))  # looks a day old, so a new copy is due
+        database.backup_if_due()
+        remaining = sorted(folder.glob("daily-*.sqlite3"))
+        self.assertLessEqual(len(remaining), store.DAILY_KEEP)
 
 
 if __name__ == "__main__":
