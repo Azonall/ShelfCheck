@@ -1,50 +1,108 @@
 # ShelfCheck
 
-ShelfCheck tracks English manga, light novels and anime in one shared library. Mark volumes owned, find gaps, compare UK print prices by ISBN and see upcoming releases for followed series.
+ShelfCheck is a personal shelf tracker for English manga, light novels and anime. It shows which UK print volumes you own, which are missing, which anime seasons you have watched, and when new volumes are released. It also compares UK print prices by ISBN.
 
-**Use on a trusted LAN.** Anyone who can reach the app can edit the collection. Keep port 8092 private. There is no login.
+It is built for one household on a trusted network. There are no accounts. Everyone who can reach the app can see and change the collection.
 
-## Install on Unraid
+> **Keep it on a private network.** Anyone who can reach port 8092 can edit the library. Don't expose it to the internet.
 
-Use [the built-in Docker manager](unraid/README.md) to install and update ShelfCheck from GitHub. The guide includes a command to add the **ShelfCheck** template, steps for moving an existing library and how to update without a GitHub token. No plugins are required.
+## What it does
 
-GitHub Actions tests app changes on `main` and publishes `ghcr.io/azonall/shelfcheck:latest`. You choose when to apply the update on Unraid. The template keeps library data in `/mnt/user/appdata/shelfcheck/data` across container replacements.
+- **My Library:** your followed series, plus the rest of the built-in catalogue. Search or add series with **/** or **Add series**.
+- **Series pages:** shelves of print covers for each format (manga, light novels), with an anime shelf for seasons. Each cover shows whether you own it, it's missing, or it's upcoming.
+- **Ownership tracking:** click a cover to mark it owned or missing. **Gaps only** shows what you still need. **Mark box set** marks a range of volumes at once.
+- **Anime tracking:** mark seasons as watched, and see whether each season has an English dub.
+- **Release Feed:** the latest UK print release for each followed series, plus upcoming dates. You can mark released volumes owned from here.
+- **Price comparison:** the tag icon checks a single copy's UK price across shops, with delivery where it can be confirmed.
+- **Export:** **Settings → Export library as JSON** downloads a snapshot of your library.
 
-## Run from source
+## Using the app
 
-Use Python 3.9 or newer with pip. From the repository root, run
+1. **Follow a series.** Search with **/**, click **Add** on a result, and the app adds it to My Library and starts checking its UK print editions. Use **Open** for a series you already have.
+2. **Track volumes.** On a series page, click a released cover to mark it owned. Click it again to mark it missing. Upcoming volumes can't be marked yet.
+3. **Fill gaps.** Turn on **Gaps only** to see what you still need. Use the tag icon on any volume to compare prices.
+4. **Bulk-add a box set.** Choose **Mark box set**, pick a format and a volume range, and confirm. Fractional volumes are optional.
+5. **Check releases.** Open **Release Feed** to see new and upcoming volumes for followed series. Use **Check now** to run the daily check early. If a source fails, the last saved rows remain visible.
+6. **Track anime.** Click a season to mark it watched. To add a season, use **Series options → Add anime season** and pick the matching season. Add seasons in order.
+7. **Unfollow without losing data.** Unfollowing a series keeps your ownership and watch records.
+
+Anime dub status and season assignments are curated snapshots. "Unknown" means the app hasn't verified it.
+
+## Installing
+
+### Unraid (recommended)
+
+Install and update ShelfCheck from the built-in Docker manager. The [Unraid guide](unraid/README.md) has the command to add the **ShelfCheck** template and steps for moving an existing library. No plugins are required.
+
+Each change merged to `main` is tested and published as `ghcr.io/azonall/shelfcheck:latest`. Unraid applies the update when you choose. The template keeps your library in `/mnt/user/appdata/shelfcheck/data` across container updates.
+
+### From source (macOS or Linux)
+
+Requires Python 3.9 or newer. From the project folder:
 
 ```sh
 python3 -m pip install --no-compile --target vendor -r requirements.txt
 python3 -B app.py
 ```
 
-Open [ShelfCheck](http://127.0.0.1:8092/). On macOS you can also double-click **Start ShelfCheck.command** after installing dependencies. Leave the Terminal window open while using the app.
+Open <http://127.0.0.1:8092/>. On macOS you can also double-click **Start ShelfCheck.command** after installing the dependencies. Leave the Terminal window open while you use the app.
 
-A fresh checkout includes nine starter series and starts with empty follows, ownership and watched lists. The app uses local artwork in `web/images/` when available. Otherwise, your browser loads the referenced images from their original hosts. Image availability depends on those hosts.
+## Your data
 
-Git ignores the local library in `data/`, downloaded artwork, and installed dependencies. Back up your library separately.
+Your library lives in the `data/` folder:
 
-## Use your library
+- `data/library.json`: followed series, owned volumes and watched seasons.
+- `data/catalogue.json`: release updates and series you have added.
 
-- The home page opens on **My Library**. It lists followed series and the rest of the local catalogue. Use **Add series** or press **/** and start typing. Saved matches appear immediately. After two characters, the app also searches Kitsu, with MyAnimeList and AniList for additional matches. Click an **Add** result to follow it and start its UK print check, or **Open** to visit a saved series. You can also move through matches with the arrow keys and select with Enter. **Add manually** keeps the original form available. Online searches send your partial title to the catalogue providers. For new shows, a missing UK listing does not prevent you from tracking the anime.
-- Unfollowing retains your records.
-- Click a print cover to toggle ownership. Click its tag icon to compare offers. **Mark box set** previews the range. Fractional volumes are optional. **Gaps only** hides upcoming, owned and watched items.
-- Anime ticks mark watched seasons. To add a season, use **Series options → Add anime season** and click the matching season. Already added seasons are disabled. Add seasons in order. You can still use an AniList ID through **Use AniList ID**. Dub availability and existing season assignments are curated snapshots. Unknown means unverified.
-- **Release Feed** shows the latest UK print release per followed series and format, plus upcoming dates. Use **Check now** to run the daily check early. If a source fails, the last saved rows remain visible. Print updates never write personal records.
-- **Settings → Export library as JSON** downloads a readable snapshot. For restore use the full data folder.
+Writes replace each file atomically. Run only one instance per data folder.
 
-## Catalogue and limitations
+To back up, stop the app and copy the whole `data/` folder. To restore, stop the app, replace `data/` with your copy and start again. A JSON export is a readable snapshot, but it isn't a full restore.
 
-The starting catalogue has nine series and 232 numbered English print editions. Availability is limited to entries that can be verified by the supported catalogues. The app does not infer missing publication dates, translate Japanese schedules or use e-book release dates. Special editions, reprints, non-numbered titles, punctuation differences, long search result lists and titles with multiple publishers may need checking against the linked source. A new volume appears after UK listing and detection. Upcoming dates can move. No purchases are made.
+Git ignores `data/`, downloaded artwork and installed dependencies, so your library is never committed.
 
-- [Hachette UK](https://www.hachette.co.uk/) supplies UK publisher data, including the [Alya manga volume 4 listing](https://www.hachette.co.uk/titles/saho-tenamachi/alya-sometimes-hides-her-feelings-in-russian-vol-4-manga/9798855424874/). [VIZ](https://www.viz.com/read/manga/one-piece/all) and [SciFier](https://scifier.com/) help find ISBNs. For those ISBNs, UK print format, imprint and date are checked against [The Portobello Bookshop](https://www.theportobellobookshop.com/9781974771592). English-language ISBN groups and imprints are required. Catalogue searches transmit the title or ISBN to these providers.
-- Prices are fetched on demand by print ISBN and cached for 15 minutes. Results show a single copy with UK delivery where possible. [SciFier delivery](https://scifier.com/shipping-and-returns-policies/) is read from the shop. [Rarewaves delivery](https://www.rarewaves.com/pages/faqs) uses the published UK thresholds checked in December 2026. Stock, postage and prices can change. Other shop links are manual ISBN checks. A missing result means a reliable quote was unavailable.
-- Artwork, metadata and scores include [AniList](https://anilist.co/anime/162804/), [MyAnimeList](https://myanimelist.net/anime/54744/), [Roshidere](https://roshidere.com/), [the Alya illustration](https://anmosugoi.com/tokidoki-bosotto-alisa-visual-megami/), publisher covers and One Piece season artwork from Wikipedia. See artwork.json for asset URLs. Artwork belongs to its respective creators. Use this collection privately. A missing English cover uses a placeholder. One Piece follows the 22-season arc grouping, using series art where a specific poster is unavailable. New results use available poster and banner art. Print covers are included once English editions are verified. Recommendations draw from the local starter catalogue. No automatic anime episode or dub tracking is performed.
-- Print sources, artwork, shopping results and anime imports depend on external sites. Site changes, regional restrictions or rate limits can temporarily reduce coverage. The bundled catalogue and local marks work offline.
+## What it connects to
 
-## Files and tests
+ShelfCheck makes outgoing requests only when it needs them:
 
-`data/library.json` contains follows, owned ISBNs and watched seasons. `data/catalogue.json` contains release updates and added titles. Writes replace each file atomically. Run a single instance per data folder.
+- **Search:** your partial title is sent to Kitsu, MyAnimeList and AniList to find series.
+- **Release checks:** the daily check and **Check now** read publisher and shop listings for followed series.
+- **Prices:** a price check queries UK shops by ISBN. Results are cached for 15 minutes.
+- **Artwork:** covers and banners load from their original hosts.
 
-Run `python3 -B -m unittest -v` from the app directory for offline tests. The app uses a Python HTTP server and static HTML, CSS, JavaScript and local assets. Vendor packages can be rebuilt into an empty vendor directory with `python3 -m pip install --no-compile --target vendor -r requirements.txt`. Font and icon licences are in web.
+The app doesn't log in to any service and doesn't buy anything. Stock, postage and prices can change. Confirm them at checkout.
+
+## Catalogue and data sources
+
+The built-in starter catalogue has nine series and 232 numbered English print editions. Only editions that the supported UK catalogues can verify are included.
+
+- **Publishers:** [Hachette UK](https://www.hachette.co.uk/) provides UK publisher data. [VIZ](https://www.viz.com/read/manga/one-piece/all) and [SciFier](https://scifier.com/) help find ISBNs. UK print format, imprint and date are checked against [The Portobello Bookshop](https://www.theportobellobookshop.com/).
+- **Shops:** [SciFier](https://scifier.com/) and [Rarewaves](https://www.rarewaves.com/) are used for prices. Delivery thresholds come from their published policies.
+- **Series metadata and artwork:** [AniList](https://anilist.co/), [MyAnimeList](https://myanimelist.net/), [Roshidere](https://roshidere.com/) and publisher covers. One Piece season artwork comes from Wikipedia.
+
+Artwork belongs to its creators. Use this collection privately. [`artwork.json`](artwork.json) lists the asset URLs.
+
+## Limitations
+
+- Only numbered English print editions are tracked. The app doesn't use e-book dates, translate Japanese schedules or infer publication dates that aren't listed.
+- Special editions, reprints, non-numbered titles and series with several publishers may need checking against the linked source.
+- Upcoming dates can move. A new volume appears after its UK listing is detected.
+- Anime dub and episode tracking are not automatic.
+- Price and release coverage depends on outside sites. Site changes, regional limits or rate limits can reduce it. The starter catalogue and your local marks still work offline.
+
+## Development
+
+Run the offline tests from the project folder:
+
+```sh
+python3 -B -m unittest -v
+```
+
+The project layout:
+
+- `app.py`: HTTP server, API and data storage.
+- `sources.py`: release, search and price lookups.
+- `web/`: the single-page interface (HTML, CSS, JavaScript) and icons. Font and icon licences are included.
+- `catalogue.json` and `artwork.json`: the starter catalogue and its asset URLs.
+- `unraid/`: the Unraid template and its install guide.
+- `test_app.py` and `unraid/test-container.sh`: tests run in CI before each image is published.
+- `Dockerfile` and `.github/workflows/container.yml`: build and publish the container image.
