@@ -1,0 +1,27 @@
+services:
+  shelfcheck:
+    image: python:3.13-slim
+    working_dir: /app
+    command: ["python", "-Bu", "app.py"]
+    user: "99:100"
+    restart: unless-stopped
+    environment:
+      BIND: 0.0.0.0
+      PORT: "8092"
+      DATA_DIR: /data
+      PYTHONPATH: /app/vendor
+      TZ: Europe/London
+    ports:
+      - "8092:8092"
+    volumes:
+      - /mnt/user/appdata/shelfcheck/app:/app:ro
+      - /mnt/user/appdata/shelfcheck/data:/data:rw
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-B", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8092/api/library', timeout=4).close()"]
+      interval: 60s
+      timeout: 8s
+      retries: 3

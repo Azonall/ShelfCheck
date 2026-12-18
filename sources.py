@@ -1,0 +1,507 @@
+"""UK paperback/hardback discovery and exact-edition shop quotes."""
+
+import json
+import re
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date
+from decimal import Decimal
+from urllib.parse import quote_plus
+from urllib.request import Request, urlopen
+
+from bs4 import BeautifulSoup
+
+HUK = "https://www.hachette.co.uk"
+PORT = "https://www.theportobellobookshop.com/"
+SCI = "https://scifier.com/search.php?search_query="
+RARE = "https://www.rarewaves.com"
+PRINT = ("Paperback", "Hardcover", "Hardback", "Trade Paperback")
+NUMBERED = re.compile(
+    r"^(.+?)[, :]+(?:vol(?:ume)?\.?\s*)?(\d+(?:\.\d+)?)(?:\s*\((manga|light novel)\))?(?:\s*[–-] Special Edition)?$",
+    re.I,
+)
+ENGLISH = re.compile(
+    r"viz media|square enix|yen press|little, brown|kodansha (?:america|usa)|seven seas|j-novel club|vertical inc|tokyopop|dark horse|denpa|one peace books",
+    re.I,
+)
+
+
+def get(url):
+    with urlopen(
+        Request(
+            url,
+            headers={
+                "User-Agent": "ShelfCheck/1.0 (personal print catalogue)",
+                "Accept-Language": "en-GB",
+            },
+        ),
+        timeout=10,
+    ) as r:
+        return r.read(5_000_000).decode("utf8", errors="replace")
+
+
+def page(url):
+    return BeautifulSoup(get(url), "html.parser")
+
+
+def valid(isbn):
+    return (
+        bool(re.fullmatch(r"(?:978[01]\d{9}|9798\d{9})", isbn))
+        and sum(int(c) * (1 + 2 * (i % 2)) for i, c in enumerate(isbn)) % 10 == 0
+    )
+
+
+def structured(soup, category):
+    for t in soup.select('script[type="application/ld+json"]'):
+        try:
+            data = json.loads(t.string or "")
+        except ValueError:
+            continue
+        if isinstance(data, dict) and category in (
+            [data.get("@type")]
+            if isinstance(data.get("@type"), str)
+            else data.get("@type", [])
+        ):
+            return data
+    raise ValueError("No matching catalogue record")
+
+
+def portobello(isbn):
+    soup = page(PORT + isbn)
+    book = structured(soup, "Book")
+    product = structured(soup, "Product")
+    if (
+        not valid(isbn)
+        or book["isbn"] != isbn
+        or product["isbn"] != isbn
+        or book["bookFormat"] not in PRINT
+    ):
+        raise ValueError("No matching print ISBN")
+    return (
+        book,
+        product["offers"],
+        "currently unavailable" in soup.get_text(" ", strip=True).lower(),
+    )
+
+
+def normalize(text):
+    return re.sub("[^a-z0-9]", "", text.lower())
+
+
+def edition(title, name, kind, isbn, when, url, image):
+    m = NUMBERED.fullmatch(name.strip())
+    if not m or normalize(title) != normalize(m[1]) or not valid(isbn):
+        return
+    if m[3]:
+        kind = "manga" if m[3].lower() == "manga" else "novel"
+    day = date.fromisoformat(when[:10])
+    if not 1950 <= day.year <= date.today().year + 5:
+        return
+    return dict(
+        kind=kind,
+        n=str(float(m[2])).removesuffix(".0"),
+        isbn=isbn,
+        date=day.isoformat(),
+        source=url,
+        image=image,
+    )
+
+
+def hachette(query):
+    """Only use print entries in the UK publisher's own catalogue."""
+    for i in range(1, 11):
+        url = (
+            HUK + ("/" if i == 1 else f"/page/{i}/") + "?s=" + quote_plus(query.lower())
+        )
+        s = page(url)
+        cards = s.select("article.search-result")
+        if not cards and "no results" not in s.get_text(" ", strip=True).lower():
+            raise ValueError("UK search unavailable")
+        for c in cards:
+            a = c.select_one(".search-result__title a")
+            fmt = c.select_one(".search-result__format")
+            if not a or not fmt or fmt.get_text(strip=True) not in PRINT:
+                continue
+            name = a.get_text(strip=True)
+            m = NUMBERED.fullmatch(name)
+            link = a["href"]
+            isbn = link.rstrip("/").split("/")[-1]
+            if m and link.startswith(HUK + "/titles/") and valid(isbn):
+                yield m[1], name, isbn, link
+        if not s.select_one(f'a[href*="/page/{i + 1}/?s="]'):
+            break
+
+
+def scifier(query):
+    for card in page(SCI + quote_plus(query)).select("article.card"):
+        a = card.select_one(".card-title a")
+        if not a:
+            continue
+        url = a["href"].split("?")[0]
+        m = re.search(r"-(97[89]\d{10})/?$", url)
+        if m and url.startswith("https://scifier.com/") and valid(m[1]):
+            yield m[1], url, card
+
+
+def check_uk(title, kind, isbn):
+    book, offer, _ = portobello(isbn)
+    if not ENGLISH.search(book["publisher"]["name"]) or book.get(
+        "inLanguage", "en"
+    ) not in ("en", "English", "en-GB", "en-US"):
+        return
+    return edition(
+        title,
+        book["name"],
+        kind,
+        isbn,
+        offer["availabilityStarts"],
+        PORT + isbn,
+        book["image"],
+    )
+
+
+def viz(title):
+    """VIZ US lists candidates only. No UK entry is created without UK confirmation."""
+    slug = re.sub("[^a-z0-9]+", "-", title.lower()).strip("-")
+    if not slug:
+        return
+    soup = page(f"https://www.viz.com/read/manga/{slug}/all")
+    for img in soup.select("a.product-thumb img[data-original]"):
+        code = img["data-original"].split("/")[-1].split(".")[0]
+        if re.fullmatch(r"\d{9}[\dX]", code):
+            prefix = "978" + code[:9]
+            code = prefix + str(
+                -sum(int(c) * (1 + 2 * (i % 2)) for i, c in enumerate(prefix)) % 10
+            )
+        if valid(code):
+            yield code
+
+
+def discover(series):
+    if series["kind"] == "anime":
+        return [], False
+    title = series["title"]
+    known = {b["isbn"]: b for b in series["books"]}
+    todo = {}
+    errors = []
+    provider = series.get("provider")
+    if provider not in ("viz", "port"):
+        try:
+            for base, name, isbn, url in hachette(series.get("query", title)):
+                if normalize(base) == normalize(title):
+                    todo[isbn] = url
+        except Exception as e:
+            errors.append(str(e))
+    if provider == "viz" or (
+        series.get("custom") and not todo and series["kind"] == "manga"
+    ):
+        try:
+            for isbn in viz(title):
+                todo[isbn] = PORT + isbn
+            if todo and series.get("custom"):
+                series["provider"] = "viz"
+        except Exception as e:
+            if provider == "viz":
+                errors.append(str(e))
+    if (
+        provider in ("port", "both")
+        or series.get("custom")
+        and series.get("provider") != "viz"
+    ):
+        try:
+            for isbn, url, c in scifier(title):
+                if normalize(title) in normalize(c.select_one(".card-title").text):
+                    todo.setdefault(isbn, PORT + isbn)
+        except Exception as e:
+            errors.append(str(e))
+    # Recheck future releases and the newest published volume of each format.
+    today = date.today().isoformat()
+    past = {}
+    for book in known.values():
+        if book["date"] <= today:
+            past[book["kind"]] = max(book["date"], past.get(book["kind"], ""))
+    check = {
+        b["isbn"]: b["source"]
+        for b in known.values()
+        if b["date"] >= past.get(b["kind"], "")
+    }
+    check.update({k: v for k, v in todo.items() if k not in known})
+
+    def load(pair):
+        isbn, url = pair
+        try:
+            if url.startswith(PORT):
+                return check_uk(title, series["kind"], isbn)
+            d = structured(page(url), "Book")
+            if (
+                d["isbn"] == isbn
+                and d["bookFormat"].split("/")[-1] in PRINT
+                and d["brand"]["name"]
+                in ("Yen Press", "Yen On", "J-Novel Club", "Ize Press")
+                and d.get("inLanguage", "en") in ("en", "English", "en-GB", "en-US")
+            ):
+                return edition(
+                    title,
+                    d["name"],
+                    series["kind"],
+                    isbn,
+                    d["datePublished"],
+                    url,
+                    d["image"][0],
+                )
+        except Exception as e:
+            errors.append(str(e))
+
+    with ThreadPoolExecutor(3) as pool:
+        for expected, result in zip(check, pool.map(load, check.items())):
+            if not result and expected in known:
+                errors.append("Could not reconfirm " + expected)
+            if result:
+                isbn = result["isbn"]
+                if isbn in known and (
+                    known[isbn]["image"].startswith("/images/")
+                    or (not known[isbn]["image"] and result["date"] > today)
+                ):
+                    result["image"] = known[isbn]["image"]
+                known[isbn] = result
+    return sorted(
+        known.values(), key=lambda b: (b["kind"] != series["kind"], float(b["n"]))
+    ), bool(errors or not todo)
+
+
+def pennies(price):
+    n = int(Decimal(str(price)) * 100)
+    if not 0 < n < 1000000:
+        raise ValueError("Invalid price")
+    return n
+
+
+def quotes(isbn):
+    if not valid(isbn):
+        raise ValueError("Invalid ISBN")
+
+    def sci():
+        for code, url, c in scifier(isbn):
+            if code != isbn:
+                continue
+            value = c.select_one("[data-product-price-with-tax]")
+            if not value or not value.text.strip().startswith("£"):
+                continue
+            price = pennies(value.text.strip()[1:])
+            shipping = None
+            try:
+                text = page(
+                    "https://scifier.com/shipping-and-returns-policies/"
+                ).get_text(" ", strip=True)
+                match = re.search(
+                    r"United Kingdom\s+Flat rate:\s*£([\d.]+) per order", text
+                )
+                if match:
+                    shipping = pennies(match[1])
+            except Exception:
+                pass
+            return [
+                "SciFier",
+                url,
+                price,
+                shipping,
+                bool(
+                    re.search(
+                        "out of stock|unavailable", c.get_text(" ", strip=True), re.I
+                    )
+                ),
+            ]
+
+    def port():
+        _, offer, out = portobello(isbn)
+        if offer["priceCurrency"] == "GBP":
+            return [
+                "The Portobello Bookshop",
+                PORT + isbn,
+                pennies(offer["price"]),
+                None,
+                out or "OutOfStock" in offer["availability"],
+            ]
+
+    def rare():
+        if json.loads(get(RARE + "/cart.js"))["currency"] != "GBP":
+            return
+        for item in json.loads(get(RARE + "/search/suggest.json?q=" + isbn))[
+            "resources"
+        ]["results"]["products"]:
+            if item["handle"].startswith(isbn + "-") and item["type"] in PRINT:
+                price = pennies(item["price"])
+                return [
+                    "Rarewaves",
+                    RARE + "/products/" + item["handle"],
+                    price,
+                    0 if price > 1000 else 149 if price < 1000 else None,
+                    not item["available"],
+                ]
+
+    def attempt(fn):
+        try:
+            return fn()
+        except Exception:
+            return None
+
+    with ThreadPoolExecutor(3) as pool:
+        rows = list(filter(None, pool.map(attempt, [sci, rare, port])))
+    return dict(
+        at=int(time.time()),
+        rows=sorted(rows, key=lambda x: (x[4], x[3] is None, x[2] + (x[3] or 0))),
+    )
+
+
+def search_key(value):
+    """Ignore differences in punctuation between catalogues without losing native titles."""
+    return "".join(c for c in value.casefold().replace("&", "and") if c.isalnum())
+
+
+def _suggestions(query, medium):
+    suffix = "&include=mappings" if medium == "anime" else ""
+    data = json.loads(
+        get(
+            f"https://kitsu.io/api/edge/{medium}?filter%5Btext%5D={quote_plus(query)}{suffix}"
+        )
+    )
+    links = {
+        r["id"]: r["attributes"]["externalId"]
+        for r in data.get("included", [])
+        if r["attributes"].get("externalSite") == "anilist/anime"
+    }
+    rows = []
+    for item in data["data"]:
+        attrs = item["attributes"]
+        subtype = attrs.get("subtype")
+        if attrs.get("nsfw") or attrs.get("ageRating") == "R18":
+            continue
+        if medium == "manga" and subtype not in ("novel", "manga"):
+            continue
+        titles = attrs.get("titles") or {}
+        name = titles.get("en") or titles.get("en_us") or attrs.get("canonicalTitle")
+        if not name or not search_key(name):
+            continue
+        aliases = [
+            value
+            for value in [
+                name,
+                *titles.values(),
+                *(attrs.get("abbreviatedTitles") or []),
+            ]
+            if value
+        ]
+        if not any(search_key(query) in search_key(alias) for alias in aliases):
+            continue
+        maps = item.get("relationships", {}).get("mappings", {}).get("data", [])
+        aid = next((str(links[m["id"]]) for m in maps if m["id"] in links), "")
+        posters = attrs.get("posterImage") or {}
+        rows.append(
+            dict(
+                title=name,
+                kind="anime" if medium == "anime" else subtype,
+                year=(attrs.get("startDate") or "")[:4],
+                anilist=aid,
+                image=posters.get("small") or posters.get("medium") or "",
+                poster=posters.get("large") or posters.get("original") or "",
+                banner=(attrs.get("coverImage") or {}).get("large"),
+                format=subtype,
+                kitsu=item["id"],
+                upcoming=attrs.get("status") in ("tba", "unreleased", "upcoming"),
+            )
+        )
+    return rows
+
+
+def search_titles(query):
+    # Search titles only. UK dates and ISBNs still come solely from discover().
+    groups = {}
+    failures = 0
+    with ThreadPoolExecutor(2) as pool:
+        jobs = [pool.submit(search_medium, query, m) for m in ("anime", "manga")]
+        for job in jobs:
+            try:
+                hits = job.result()
+            except Exception:
+                failures += 1
+                continue
+            for hit in hits:
+                key = search_key(hit["title"])
+                group = groups.setdefault(key, {**hit, "formats": []})
+                if hit["kind"] not in group["formats"]:
+                    group["formats"].append(hit["kind"])
+                    if hit["kind"] == "novel" or group["kind"] == "anime":
+                        group["kind"] = hit["kind"]
+    if failures == 2:
+        raise ValueError("Online search is unavailable. Try again in a moment.")
+    needle = search_key(query)
+
+    def rank(hit):
+        key = search_key(hit["title"])
+        return (
+            not key.startswith(needle),
+            "anime" not in hit["formats"],
+            key != needle,
+            hit["format"] not in ("TV", "ONA"),
+            len(key),
+        )
+
+    return sorted(groups.values(), key=rank)[:14]
+
+
+def anime_prefix(query):
+    """Resolve incomplete words that Kitsu's title search misses."""
+    url = (
+        "https://myanimelist.net/search/prefix.json?type=anime&keyword="
+        + quote_plus(query)
+        + "&v=1"
+    )
+    ids = [
+        item["id"]
+        for group in json.loads(get(url))["categories"]
+        if group["type"] == "anime"
+        for item in group["items"]
+    ]
+    if not ids:
+        return []
+    gql = """query ($ids:[Int]) {
+       Page(perPage:12) {media(type:ANIME,idMal_in:$ids,isAdult:false) {
+         id title{english romaji} startDate{year} format coverImage{large}
+       }}
+    }"""
+    req = Request(
+        "https://graphql.anilist.co",
+        json.dumps({"query": gql, "variables": {"ids": ids}}).encode(),
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "ShelfCheck/1.0",
+        },
+    )
+    with urlopen(req, timeout=6) as response:
+        rows = json.load(response)["data"]["Page"]["media"]
+    return [
+        dict(
+            title=r["title"]["english"] or r["title"]["romaji"],
+            year=r["startDate"]["year"] or "",
+            kind="anime",
+            anilist=str(r["id"]),
+            format=r["format"],
+            image=r["coverImage"]["large"],
+            poster=r["coverImage"]["large"],
+        )
+        for r in rows
+        if any(search_key(query) in search_key(t) for t in r["title"].values() if t)
+    ]
+
+
+def search_medium(query, medium):
+    try:
+        rows = _suggestions(query, medium)
+    except Exception:
+        if medium != "anime":
+            raise
+        return anime_prefix(query)
+    if medium == "anime" and not rows:
+        return anime_prefix(query)
+    return rows

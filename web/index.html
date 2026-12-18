@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>ShelfCheck</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="preload" as="font" href="/geist.woff2" type="font/woff2" crossorigin />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <filter id="ink" color-interpolation-filters="sRGB">
+        <feColorMatrix
+          in="SourceGraphic"
+          values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -1 -1 -1 1.5 0"
+          result="white"
+        />
+        <feMerge>
+          <feMergeNode in="SourceGraphic" />
+          <feMergeNode in="white" />
+        </feMerge>
+      </filter>
+    </svg>
+    <header></header>
+    <main></main>
+    <dialog aria-labelledby="dialog-title"></dialog>
+    <div id="toast" role="status"></div>
+  </body>
+</html>

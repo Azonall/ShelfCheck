@@ -1,0 +1,2252 @@
+{
+  "alya": {
+    "title": "Alya Sometimes Hides Her Feelings in Russian",
+    "year": 2024,
+    "genres": [
+      "Romance",
+      "Comedy",
+      "School"
+    ],
+    "description": "At school, Alya keeps her cool around her deskmate, Masachika Kuze. But every so often, she whispers something sweet to him in Russian. What she doesn’t know is that he understands every word.",
+    "mal": 54744,
+    "score": 7.53,
+    "al": 162804,
+    "alScore": 75,
+    "age": "PG-13",
+    "banner": "/images/a3.jpg",
+    "seasons": [
+      {
+        "number": 1,
+        "image": "/images/al162804.jpg",
+        "dub": true
+      },
+      {
+        "number": 2,
+        "image": "/images/al181641.jpg",
+        "dub": null,
+        "upcoming": true,
+        "year": 2027
+      }
+    ],
+    "kind": "novel",
+    "why": "A school romance built on teasing and a secret shared language.",
+    "books": [
+      {
+        "n": "1",
+        "kind": "novel",
+        "isbn": "9781975347840",
+        "date": "2022-11-22",
+        "source": "https://www.hachette.co.uk/titles/matthew-rutsohn/alya-sometimes-hides-her-feelings-in-russian-vol-1/9781975347840/",
+        "image": "/images/hc9781975347840.jpg"
+      },
+      {
+        "n": "2",
+        "kind": "novel",
+        "isbn": "9781975347864",
+        "date": "2023-02-21",
+        "source": "https://www.hachette.co.uk/titles/matthew-rutsohn/alya-sometimes-hides-her-feelings-in-russian-vol-2/9781975347864/",
+        "image": "/images/hc9781975347864.jpg"
+      },
+      {
+        "n": "3",
+        "kind": "novel",
+        "isbn": "9781975367572",
+        "date": "2023-05-23",
+        "source": "https://www.hachette.co.uk/titles/matthew-rutsohn/alya-sometimes-hides-her-feelings-in-russian-vol-3/9781975367572/",
+        "image": "/images/hc9781975367572.jpg"
+      },
+      {
+        "n": "4",
+        "kind": "novel",
+        "isbn": "9781975367596",
+        "date": "2023-10-17",
+        "source": "https://www.hachette.co.uk/titles/matthew-rutsohn/alya-sometimes-hides-her-feelings-in-russian-vol-4/9781975367596/",
+        "image": "/images/hc9781975367596.jpg"
+      },
+      {
+        "n": "4.5",
+        "kind": "novel",
+        "isbn": "9781975367619",
+        "date": "2024-03-19",
+        "source": "https://www.hachette.co.uk/titles/matthew-rutsohn/alya-sometimes-hides-her-feelings-in-russian-vol-4-5/9781975367619/",
+        "image": "/images/hc9781975367619.jpg"
+      },
+      {
+        "n": "5",
+        "kind": "novel",
+        "isbn": "9781975389505",
+        "date": "2024-08-20",
+        "source": "https://www.hachette.co.uk/titles/matthew-rutsohn/alya-sometimes-hides-her-feelings-in-russian-vol-5/9781975389505/",
+        "image": "/images/hc9781975389505.jpg"
+      },
+      {
+        "n": "6",
+        "kind": "novel",
+        "isbn": "9781975389529",
+        "date": "2024-12-10",
+        "source": "https://www.hachette.co.uk/titles/matthew-rutsohn/alya-sometimes-hides-her-feelings-in-russian-vol-6/9781975389529/",
+        "image": "/images/hc9781975389529.jpg"
+      },
+      {
+        "n": "7",
+        "kind": "novel",
+        "isbn": "9798855407051",
+        "date": "2025-05-22",
+        "source": "https://www.hachette.co.uk/titles/matthew-rutsohn/alya-sometimes-hides-her-feelings-in-russian-vol-7/9798855407051/",
+        "image": "/images/hc9798855407051.jpg"
+      },
+      {
+        "n": "8",
+        "kind": "novel",
+        "isbn": "9798855407075",
+        "date": "2025-12-04",
+        "source": "https://www.hachette.co.uk/titles/matthew-rutsohn/alya-sometimes-hides-her-feelings-in-russian-vol-8/9798855407075/",
+        "image": "/images/hc9798855407075.jpg"
+      },
+      {
+        "n": "9",
+        "kind": "novel",
+        "isbn": "9798855423051",
+        "date": "2026-04-23",
+        "source": "https://www.hachette.co.uk/titles/matthew-rutsohn/alya-sometimes-hides-her-feelings-in-russian-vol-9/9798855423051/",
+        "image": "/images/hc9798855423051.jpg"
+      },
+      {
+        "n": "9.5",
+        "kind": "novel",
+        "isbn": "9798855424539",
+        "date": "2026-10-29",
+        "source": "https://www.hachette.co.uk/titles/matthew-rutsohn/alya-sometimes-hides-her-feelings-in-russian-vol-9-5/9798855424539/",
+        "image": "/images/hc9798855424539.jpg"
+      },
+      {
+        "n": "1",
+        "kind": "manga",
+        "isbn": "9798855413793",
+        "date": "2025-07-17",
+        "source": "https://www.hachette.co.uk/titles/matthew-rutsohn/alya-sometimes-hides-her-feelings-in-russian-vol-1-manga/9798855413793/",
+        "image": "/images/hc9798855413793.jpg"
+      },
+      {
+        "n": "2",
+        "kind": "manga",
+        "isbn": "9798855413816",
+        "date": "2025-10-16",
+        "source": "https://www.hachette.co.uk/titles/madeleine-jose/alya-sometimes-hides-her-feelings-in-russian-vol-2-manga/9798855413816/",
+        "image": "/images/hc9798855413816.jpg"
+      },
+      {
+        "n": "3",
+        "kind": "manga",
+        "isbn": "9798855413830",
+        "date": "2026-05-21",
+        "source": "https://www.hachette.co.uk/titles/madeleine-jose/alya-sometimes-hides-her-feelings-in-russian-vol-3-manga/9798855413830/",
+        "image": "/images/hc9798855413830.jpg"
+      },
+      {
+        "n": "4",
+        "kind": "manga",
+        "isbn": "9798855424874",
+        "date": "2027-02-18",
+        "source": "https://www.hachette.co.uk/titles/saho-tenamachi/alya-sometimes-hides-her-feelings-in-russian-vol-4-manga/9798855424874/",
+        "image": ""
+      }
+    ],
+    "logo": "/images/logo.png",
+    "query": "alya sometimes"
+  },
+  "angel": {
+    "title": "The Angel Next Door Spoils Me Rotten",
+    "year": 2023,
+    "genres": [
+      "Romance",
+      "Slice of Life"
+    ],
+    "description": "When Amane lends his umbrella to Mahiru, the girl next door, she repays him with a home-cooked meal. A quiet routine brings the two classmates closer.",
+    "mal": 50739,
+    "score": 7.84,
+    "al": 143338,
+    "alScore": 78,
+    "age": "PG-13",
+    "banner": "/images/bal143338.jpg",
+    "seasons": [
+      {
+        "number": 1,
+        "image": "/images/al143338.png",
+        "dub": null
+      },
+      {
+        "number": 2,
+        "image": "/images/al170019.jpg",
+        "dub": null
+      }
+    ],
+    "kind": "novel",
+    "why": "A slow-burning romance between two very different classmates.",
+    "books": [
+      {
+        "n": "1",
+        "kind": "novel",
+        "isbn": "9781975319236",
+        "date": "2020-12-15",
+        "source": "https://www.hachette.co.uk/titles/hanekoto-hanekoto/the-angel-next-door-spoils-me-rotten-vol-1-light-novel/9781975319236/",
+        "image": "/images/c9781975319236.webp"
+      },
+      {
+        "n": "2",
+        "kind": "novel",
+        "isbn": "9781975322694",
+        "date": "2021-08-24",
+        "source": "https://www.hachette.co.uk/titles/hanekoto-hanekoto/the-angel-next-door-spoils-me-rotten-vol-2-light-novel/9781975322694/",
+        "image": "/images/c9781975322694.webp"
+      },
+      {
+        "n": "3",
+        "kind": "novel",
+        "isbn": "9781975333409",
+        "date": "2021-12-07",
+        "source": "https://www.hachette.co.uk/titles/hanekoto-hanekoto/the-angel-next-door-spoils-me-rotten-vol-3-light-novel/9781975333409/",
+        "image": "/images/c9781975333409.webp"
+      },
+      {
+        "n": "4",
+        "kind": "novel",
+        "isbn": "9781975344405",
+        "date": "2022-10-25",
+        "source": "https://www.hachette.co.uk/titles/hanekoto-hanekoto/the-angel-next-door-spoils-me-rotten-vol-4-light-novel/9781975344405/",
+        "image": "/images/c9781975344405.webp"
+      },
+      {
+        "n": "5",
+        "kind": "novel",
+        "isbn": "9781975348274",
+        "date": "2023-02-21",
+        "source": "https://www.hachette.co.uk/titles/hanekoto-hanekoto/the-angel-next-door-spoils-me-rotten-vol-5-light-novel/9781975348274/",
+        "image": "/images/c9781975348274.webp"
+      },
+      {
+        "n": "5.5",
+        "kind": "novel",
+        "isbn": "9781975372569",
+        "date": "2023-09-26",
+        "source": "https://www.hachette.co.uk/titles/hanekoto-hanekoto/the-angel-next-door-spoils-me-rotten-vol-5-5-light-novel/9781975372569/",
+        "image": "/images/c9781975372569.webp"
+      },
+      {
+        "n": "6",
+        "kind": "novel",
+        "isbn": "9781975372583",
+        "date": "2024-01-30",
+        "source": "https://www.hachette.co.uk/titles/hanekoto-hanekoto/the-angel-next-door-spoils-me-rotten-vol-6-light-novel/9781975372583/",
+        "image": "/images/c9781975372583.webp"
+      },
+      {
+        "n": "7",
+        "kind": "novel",
+        "isbn": "9781975379742",
+        "date": "2024-06-18",
+        "source": "https://www.hachette.co.uk/titles/hanekoto-hanekoto/the-angel-next-door-spoils-me-rotten-vol-7-light-novel/9781975379742/",
+        "image": "/images/c9781975379742.webp"
+      },
+      {
+        "n": "8",
+        "kind": "novel",
+        "isbn": "9781975379766",
+        "date": "2024-12-10",
+        "source": "https://www.hachette.co.uk/titles/hanekoto-hanekoto/the-angel-next-door-spoils-me-rotten-vol-8-light-novel/9781975379766/",
+        "image": "/images/c9781975379766.webp"
+      },
+      {
+        "n": "8.5",
+        "kind": "novel",
+        "isbn": "9798855408867",
+        "date": "2025-06-05",
+        "source": "https://www.hachette.co.uk/titles/hanekoto-hanekoto/the-angel-next-door-spoils-me-rotten-vol-8-5-light-novel/9798855408867/",
+        "image": "/images/c9798855408867.webp"
+      },
+      {
+        "n": "9",
+        "kind": "novel",
+        "isbn": "9798855408881",
+        "date": "2025-12-18",
+        "source": "https://www.hachette.co.uk/titles/hanekoto-hanekoto/the-angel-next-door-spoils-me-rotten-vol-9-light-novel/9798855408881/",
+        "image": "/images/c9798855408881.webp"
+      },
+      {
+        "kind": "novel",
+        "n": "10",
+        "isbn": "9798855425994",
+        "date": "2026-09-03",
+        "source": "https://www.hachette.co.uk/titles/hanekoto-hanekoto/the-angel-next-door-spoils-me-rotten-vol-10-light-novel/9798855425994/",
+        "image": "/images/c9798855425994.webp"
+      },
+      {
+        "kind": "manga",
+        "n": "1",
+        "isbn": "9781646092703",
+        "date": "2024-02-06",
+        "source": "https://www.theportobellobookshop.com/9781646092703",
+        "image": "/images/c9781646092703.jpg"
+      },
+      {
+        "kind": "manga",
+        "n": "2",
+        "isbn": "9781646092710",
+        "date": "2024-07-30",
+        "source": "https://www.theportobellobookshop.com/9781646092710",
+        "image": "/images/c9781646092710.jpg"
+      },
+      {
+        "kind": "manga",
+        "n": "3",
+        "isbn": "9781646093236",
+        "date": "2025-01-21",
+        "source": "https://www.theportobellobookshop.com/9781646093236",
+        "image": "/images/c9781646093236.jpg"
+      },
+      {
+        "kind": "manga",
+        "n": "4",
+        "isbn": "9781646094219",
+        "date": "2025-10-07",
+        "source": "https://www.theportobellobookshop.com/9781646094219",
+        "image": "/images/c9781646094219.jpg"
+      },
+      {
+        "kind": "manga",
+        "n": "5",
+        "isbn": "9781646094554",
+        "date": "2026-11-10",
+        "source": "https://www.theportobellobookshop.com/9781646094554",
+        "image": "/images/c9781646094554.jpg"
+      }
+    ],
+    "provider": "both"
+  },
+  "hor": {
+    "title": "Horimiya",
+    "year": 2021,
+    "genres": [
+      "Romance",
+      "Comedy",
+      "School"
+    ],
+    "description": "Hori has a side to her that nobody at school sees. So does Miyamura. A chance meeting outside the classroom lets them discover who they are together.",
+    "mal": 42897,
+    "score": 8.17,
+    "al": 124080,
+    "alScore": 81,
+    "age": "PG-13",
+    "banner": "/images/bal124080.jpg",
+    "seasons": [
+      {
+        "number": 1,
+        "image": "/images/al124080.jpg",
+        "dub": true
+      },
+      {
+        "number": 2,
+        "image": "/images/al163132.jpg",
+        "dub": true
+      }
+    ],
+    "kind": "manga",
+    "why": "Two classmates discover each other’s hidden sides.",
+    "books": [
+      {
+        "n": "1",
+        "kind": "manga",
+        "isbn": "9780316342032",
+        "date": "2015-10-27",
+        "source": "https://www.hachette.co.uk/titles/hero/horimiya-vol-1/9780316342032/",
+        "image": "/images/c9780316342032.jpg"
+      },
+      {
+        "n": "2",
+        "kind": "manga",
+        "isbn": "9780316268691",
+        "date": "2016-01-26",
+        "source": "https://www.hachette.co.uk/titles/hero/horimiya-vol-2/9780316268691/",
+        "image": "/images/c9780316268691.jpg"
+      },
+      {
+        "n": "3",
+        "kind": "manga",
+        "isbn": "9780316270106",
+        "date": "2016-04-26",
+        "source": "https://www.hachette.co.uk/titles/hero/horimiya-vol-3/9780316270106/",
+        "image": "/images/c9780316270106.jpg"
+      },
+      {
+        "n": "4",
+        "kind": "manga",
+        "isbn": "9780316270113",
+        "date": "2016-07-26",
+        "source": "https://www.hachette.co.uk/titles/hero/horimiya-vol-4/9780316270113/",
+        "image": "/images/c9780316270113.jpg"
+      },
+      {
+        "n": "5",
+        "kind": "manga",
+        "isbn": "9780316270120",
+        "date": "2016-10-25",
+        "source": "https://www.hachette.co.uk/titles/hero/horimiya-vol-5/9780316270120/",
+        "image": "/images/c9780316270120.jpg"
+      },
+      {
+        "n": "6",
+        "kind": "manga",
+        "isbn": "9780316270137",
+        "date": "2017-01-24",
+        "source": "https://www.hachette.co.uk/titles/daisuke-hagiwara-2/horimiya-vol-6/9780316270137/",
+        "image": "/images/c9780316270137.jpg"
+      },
+      {
+        "n": "7",
+        "kind": "manga",
+        "isbn": "9780316469326",
+        "date": "2017-04-18",
+        "source": "https://www.hachette.co.uk/titles/hero/horimiya-vol-7/9780316469326/",
+        "image": "/images/c9780316469326.jpg"
+      },
+      {
+        "n": "8",
+        "kind": "manga",
+        "isbn": "9780316560191",
+        "date": "2017-07-18",
+        "source": "https://www.hachette.co.uk/titles/alexis-eckerman/horimiya-vol-8/9780316560191/",
+        "image": "/images/c9780316560191.jpg"
+      },
+      {
+        "n": "9",
+        "kind": "manga",
+        "isbn": "9780316473309",
+        "date": "2017-10-31",
+        "source": "https://www.hachette.co.uk/titles/hachette-us/horimiya-vol-9/9780316473309/",
+        "image": "/images/c9780316473309.jpg"
+      },
+      {
+        "n": "10",
+        "kind": "manga",
+        "isbn": "9780316416054",
+        "date": "2018-03-27",
+        "source": "https://www.hachette.co.uk/titles/alexis-eckerman/horimiya-vol-10/9780316416054/",
+        "image": "/images/c9780316416054.jpg"
+      },
+      {
+        "n": "11",
+        "kind": "manga",
+        "isbn": "9781975327507",
+        "date": "2018-06-26",
+        "source": "https://www.hachette.co.uk/titles/alexis-eckerman/horimiya-vol-11/9781975327507/",
+        "image": "/images/c9781975327507.jpg"
+      },
+      {
+        "n": "12",
+        "kind": "manga",
+        "isbn": "9781975329228",
+        "date": "2018-12-11",
+        "source": "https://www.hachette.co.uk/titles/alexis-eckerman/horimiya-vol-12/9781975329228/",
+        "image": "/images/c9781975329228.jpg"
+      },
+      {
+        "n": "13",
+        "kind": "manga",
+        "isbn": "9781975359645",
+        "date": "2020-01-28",
+        "source": "https://www.hachette.co.uk/titles/alexis-eckerman/horimiya-vol-13/9781975359645/",
+        "image": "/images/c9781975359645.jpg"
+      },
+      {
+        "n": "14",
+        "kind": "manga",
+        "isbn": "9781975313920",
+        "date": "2020-07-21",
+        "source": "https://www.hachette.co.uk/titles/taylor-engel/horimiya-vol-14/9781975313920/",
+        "image": "/images/c9781975313920.jpg"
+      },
+      {
+        "n": "15",
+        "kind": "manga",
+        "isbn": "9781975324728",
+        "date": "2021-07-13",
+        "source": "https://www.hachette.co.uk/titles/alexis-eckerman/horimiya-vol-15/9781975324728/",
+        "image": "/images/c9781975324728.jpg"
+      },
+      {
+        "n": "16",
+        "kind": "manga",
+        "isbn": "9781975347314",
+        "date": "2023-05-23",
+        "source": "https://www.hachette.co.uk/titles/alexis-eckerman/horimiya-vol-16/9781975347314/",
+        "image": "/images/c9781975347314.jpg"
+      },
+      {
+        "n": "17",
+        "kind": "manga",
+        "isbn": "9781975391423",
+        "date": "2024-10-22",
+        "source": "https://www.hachette.co.uk/titles/alexis-eckerman/horimiya-vol-17-special-edition/9781975391423/",
+        "image": "/images/c9781975391423.jpg"
+      }
+    ]
+  },
+  "days": {
+    "title": "Days with My Stepsister",
+    "year": 2024,
+    "genres": [
+      "Drama",
+      "Romance",
+      "Slice of Life"
+    ],
+    "description": "When their parents remarry, two guarded teenagers suddenly share a home. Yuta and Saki agree to keep their distance, until small acts of kindness begin to change things.",
+    "mal": 52481,
+    "score": 7.3,
+    "al": 152681,
+    "alScore": 72,
+    "age": "PG-13",
+    "banner": "/images/bal152681.jpg",
+    "seasons": [
+      {
+        "number": 1,
+        "image": "/images/al152681.jpg",
+        "dub": null
+      }
+    ],
+    "kind": "novel",
+    "why": "Quiet moments and feelings left unsaid between classmates.",
+    "books": [
+      {
+        "n": "1",
+        "kind": "novel",
+        "isbn": "9781975372033",
+        "date": "2023-10-24",
+        "source": "https://www.hachette.co.uk/titles/eriko-sugita/days-with-my-stepsister-vol-1-light-novel/9781975372033/",
+        "image": "/images/c9781975372033.jpg"
+      },
+      {
+        "n": "2",
+        "kind": "novel",
+        "isbn": "9781975372057",
+        "date": "2024-02-20",
+        "source": "https://www.hachette.co.uk/titles/eriko-sugita/days-with-my-stepsister-vol-2-light-novel/9781975372057/",
+        "image": "/images/c9781975372057.jpg"
+      },
+      {
+        "n": "3",
+        "kind": "novel",
+        "isbn": "9781975372071",
+        "date": "2024-06-18",
+        "source": "https://www.hachette.co.uk/titles/eriko-sugita/days-with-my-stepsister-vol-3-light-novel/9781975372071/",
+        "image": "/images/c9781975372071.jpg"
+      },
+      {
+        "n": "4",
+        "kind": "novel",
+        "isbn": "9781975372095",
+        "date": "2024-11-19",
+        "source": "https://www.hachette.co.uk/titles/eriko-sugita/days-with-my-stepsister-vol-4-light-novel/9781975372095/",
+        "image": "/images/c9781975372095.jpg"
+      },
+      {
+        "n": "5",
+        "kind": "novel",
+        "isbn": "9781975372118",
+        "date": "2025-04-03",
+        "source": "https://www.hachette.co.uk/titles/eriko-sugita/days-with-my-stepsister-vol-5-light-novel/9781975372118/",
+        "image": "/images/c9781975372118.jpg"
+      },
+      {
+        "n": "6",
+        "kind": "novel",
+        "isbn": "9781975372132",
+        "date": "2025-12-04",
+        "source": "https://www.hachette.co.uk/titles/eriko-sugita/days-with-my-stepsister-vol-6-light-novel/9781975372132/",
+        "image": "/images/c9781975372132.jpg"
+      },
+      {
+        "n": "7",
+        "kind": "novel",
+        "isbn": "9798855408331",
+        "date": "2026-07-02",
+        "source": "https://www.hachette.co.uk/titles/eriko-sugita/days-with-my-stepsister-vol-7-light-novel/9798855408331/",
+        "image": "/images/c9798855408331.jpg"
+      },
+      {
+        "n": "8",
+        "kind": "novel",
+        "isbn": "9798855408355",
+        "date": "2026-11-19",
+        "source": "https://www.hachette.co.uk/titles/eriko-sugita/days-with-my-stepsister-vol-8-light-novel/9798855408355/",
+        "image": "/images/c9798855408355.jpg"
+      },
+      {
+        "n": "1",
+        "kind": "manga",
+        "isbn": "9781975372156",
+        "date": "2024-10-22",
+        "source": "https://www.hachette.co.uk/titles/dietrich-premier/days-with-my-stepsister-vol-1-manga/9781975372156/",
+        "image": "/images/c9781975372156.jpg"
+      },
+      {
+        "n": "2",
+        "kind": "manga",
+        "isbn": "9781975378998",
+        "date": "2025-03-06",
+        "source": "https://www.hachette.co.uk/titles/eriko-sugita/days-with-my-stepsister-vol-2-manga/9781975378998/",
+        "image": "/images/c9781975378998.jpg"
+      },
+      {
+        "n": "3",
+        "kind": "manga",
+        "isbn": "9781975398668",
+        "date": "2025-05-15",
+        "source": "https://www.hachette.co.uk/titles/ghost-mikawa/days-with-my-stepsister-vol-3-manga/9781975398668/",
+        "image": "/images/c9781975398668.jpg"
+      },
+      {
+        "n": "4",
+        "kind": "manga",
+        "isbn": "9798855416794",
+        "date": "2025-10-16",
+        "source": "https://www.hachette.co.uk/titles/ghost-mikawa/days-with-my-stepsister-vol-4-manga/9798855416794/",
+        "image": "/images/c9798855416794.jpg"
+      },
+      {
+        "n": "5",
+        "kind": "manga",
+        "isbn": "9798855427738",
+        "date": "2026-04-30",
+        "source": "https://www.hachette.co.uk/titles/eriko-sugita/days-with-my-stepsister-vol-5-manga/9798855427738/",
+        "image": "/images/c9798855427738.jpg"
+      }
+    ]
+  },
+  "chit": {
+    "title": "Chitose Is in the Ramune Bottle",
+    "year": 2025,
+    "genres": [
+      "Comedy",
+      "Romance",
+      "Drama"
+    ],
+    "description": "Saku Chitose seems to have high school figured out. Then a teacher asks him to help a classmate who has stopped coming to school.",
+    "mal": null,
+    "score": null,
+    "al": 180082,
+    "alScore": 73,
+    "age": "Teen",
+    "banner": "/images/bal180082.jpg",
+    "seasons": [
+      {
+        "number": 1,
+        "image": "/images/al180082.png",
+        "dub": null
+      },
+      {
+        "number": 2,
+        "image": "/images/al198727.jpg",
+        "dub": null
+      }
+    ],
+    "kind": "novel",
+    "why": "School friendships, shifting loyalties and romantic misunderstandings.",
+    "books": [
+      {
+        "n": "1",
+        "kind": "novel",
+        "isbn": "9781975339050",
+        "date": "2022-03-15",
+        "source": "https://www.hachette.co.uk/titles/evie-lund/chitose-is-in-the-ramune-bottle-vol-1/9781975339050/",
+        "image": "/images/c9781975339050.jpg"
+      },
+      {
+        "n": "2",
+        "kind": "novel",
+        "isbn": "9781975339067",
+        "date": "2022-08-16",
+        "source": "https://www.hachette.co.uk/titles/evie-lund/chitose-is-in-the-ramune-bottle-vol-2/9781975339067/",
+        "image": "/images/c9781975339067.jpg"
+      },
+      {
+        "n": "3",
+        "kind": "novel",
+        "isbn": "9781975339074",
+        "date": "2023-02-21",
+        "source": "https://www.hachette.co.uk/titles/hiromu-hiromu/chitose-is-in-the-ramune-bottle-vol-3/9781975339074/",
+        "image": "/images/c9781975339074.jpg"
+      },
+      {
+        "n": "4",
+        "kind": "novel",
+        "isbn": "9781975339081",
+        "date": "2023-06-20",
+        "source": "https://www.hachette.co.uk/titles/evie-lund/chitose-is-in-the-ramune-bottle-vol-4/9781975339081/",
+        "image": "/images/c9781975339081.jpg"
+      },
+      {
+        "n": "5",
+        "kind": "novel",
+        "isbn": "9781975347956",
+        "date": "2023-11-21",
+        "source": "https://www.hachette.co.uk/titles/evie-lund/chitose-is-in-the-ramune-bottle-vol-5/9781975347956/",
+        "image": "/images/c9781975347956.jpg"
+      },
+      {
+        "n": "6",
+        "kind": "novel",
+        "isbn": "9781975347970",
+        "date": "2024-04-23",
+        "source": "https://www.hachette.co.uk/titles/evie-lund/chitose-is-in-the-ramune-bottle-vol-6/9781975347970/",
+        "image": "/images/c9781975347970.jpg"
+      },
+      {
+        "n": "6.5",
+        "kind": "novel",
+        "isbn": "9781975360290",
+        "date": "2024-09-17",
+        "source": "https://www.hachette.co.uk/titles/evie-lund/chitose-is-in-the-ramune-bottle-vol-6-5/9781975360290/",
+        "image": "/images/c9781975360290.jpg"
+      },
+      {
+        "n": "7",
+        "kind": "novel",
+        "isbn": "9798855405743",
+        "date": "2025-11-20",
+        "source": "https://www.hachette.co.uk/titles/evie-lund/chitose-is-in-the-ramune-bottle-vol-7/9798855405743/",
+        "image": "/images/c9798855405743.jpg"
+      },
+      {
+        "n": "8",
+        "kind": "novel",
+        "isbn": "9798855405767",
+        "date": "2026-05-21",
+        "source": "https://www.hachette.co.uk/titles/evie-lund/chitose-is-in-the-ramune-bottle-vol-8/9798855405767/",
+        "image": "/images/c9798855405767.jpg"
+      },
+      {
+        "n": "9",
+        "kind": "novel",
+        "isbn": "9798855447323",
+        "date": "2027-02-25",
+        "source": "https://www.hachette.co.uk/titles/hiromu-hiromu/chitose-is-in-the-ramune-bottle-vol-9/9798855447323/",
+        "image": "/images/c9798855447323.jpg"
+      },
+      {
+        "n": "1",
+        "kind": "manga",
+        "isbn": "9781975344986",
+        "date": "2022-07-12",
+        "source": "https://www.hachette.co.uk/titles/bobkya-bobkya/chitose-is-in-the-ramune-bottle-vol-1-manga/9781975344986/",
+        "image": "/images/c9781975344986.jpg"
+      },
+      {
+        "n": "2",
+        "kind": "manga",
+        "isbn": "9781975345006",
+        "date": "2022-10-18",
+        "source": "https://www.hachette.co.uk/titles/bobkya-bobkya/chitose-is-in-the-ramune-bottle-vol-2-manga/9781975345006/",
+        "image": "/images/c9781975345006.jpg"
+      },
+      {
+        "n": "3",
+        "kind": "manga",
+        "isbn": "9781975361372",
+        "date": "2023-05-23",
+        "source": "https://www.hachette.co.uk/titles/bobkya-bobkya/chitose-is-in-the-ramune-bottle-vol-3-manga/9781975361372/",
+        "image": "/images/c9781975361372.jpg"
+      },
+      {
+        "n": "4",
+        "kind": "manga",
+        "isbn": "9781975371517",
+        "date": "2023-09-19",
+        "source": "https://www.hachette.co.uk/titles/bobkya-bobkya/chitose-is-in-the-ramune-bottle-vol-4-manga/9781975371517/",
+        "image": "/images/c9781975371517.jpg"
+      },
+      {
+        "n": "5",
+        "kind": "manga",
+        "isbn": "9781975374013",
+        "date": "2024-01-23",
+        "source": "https://www.hachette.co.uk/titles/bobkya-bobkya/chitose-is-in-the-ramune-bottle-vol-5-manga/9781975374013/",
+        "image": "/images/c9781975374013.jpg"
+      },
+      {
+        "n": "6",
+        "kind": "manga",
+        "isbn": "9781975391621",
+        "date": "2024-06-18",
+        "source": "https://www.hachette.co.uk/titles/bobkya-bobkya/chitose-is-in-the-ramune-bottle-vol-6-manga/9781975391621/",
+        "image": "/images/c9781975391621.jpg"
+      },
+      {
+        "n": "7",
+        "kind": "manga",
+        "isbn": "9798855415896",
+        "date": "2025-09-18",
+        "source": "https://www.hachette.co.uk/titles/bobkya-bobkya/chitose-is-in-the-ramune-bottle-vol-7-manga/9798855415896/",
+        "image": "/images/c9798855415896.jpg"
+      },
+      {
+        "n": "8",
+        "kind": "manga",
+        "isbn": "9798855426564",
+        "date": "2026-04-30",
+        "source": "https://www.hachette.co.uk/titles/bobkya-bobkya/chitose-is-in-the-ramune-bottle-vol-8-manga/9798855426564/",
+        "image": "/images/c9798855426564.jpg"
+      }
+    ]
+  },
+  "smoke": {
+    "title": "Smoking Behind the Supermarket with You",
+    "year": 2026,
+    "genres": [
+      "Romance",
+      "Comedy",
+      "Slice of Life"
+    ],
+    "description": "After a long day at the office, Sasaki looks forward to a smile from Yamada at the supermarket. Behind the shop, a stranger named Tayama offers him a place to smoke.",
+    "mal": null,
+    "score": null,
+    "al": 196187,
+    "alScore": 81,
+    "age": "Older Teen",
+    "banner": "/images/bal196187.jpg",
+    "seasons": [
+      {
+        "number": 1,
+        "image": "/images/al196187.jpg",
+        "dub": true
+      }
+    ],
+    "kind": "manga",
+    "why": "A secret identity gives this gentle workplace romance its spark.",
+    "books": [
+      {
+        "n": "1",
+        "kind": "manga",
+        "isbn": "9781646092864",
+        "date": "2024-02-20",
+        "source": "https://www.theportobellobookshop.com/9781646092864",
+        "image": "/images/c9781646092864.webp"
+      },
+      {
+        "n": "2",
+        "kind": "manga",
+        "isbn": "9781646092871",
+        "date": "2024-05-21",
+        "source": "https://www.theportobellobookshop.com/9781646092871",
+        "image": "/images/c9781646092871.webp"
+      },
+      {
+        "n": "3",
+        "kind": "manga",
+        "isbn": "9781646093052",
+        "date": "2024-09-03",
+        "source": "https://www.theportobellobookshop.com/9781646093052",
+        "image": "/images/c9781646093052.webp"
+      },
+      {
+        "n": "4",
+        "kind": "manga",
+        "isbn": "9781646093458",
+        "date": "2025-03-18",
+        "source": "https://www.theportobellobookshop.com/9781646093458",
+        "image": "/images/c9781646093458.webp"
+      },
+      {
+        "n": "5",
+        "kind": "manga",
+        "isbn": "9781646093939",
+        "date": "2025-08-12",
+        "source": "https://www.theportobellobookshop.com/9781646093939",
+        "image": "/images/c9781646093939.webp"
+      },
+      {
+        "n": "6",
+        "kind": "manga",
+        "isbn": "9781646094486",
+        "date": "2026-01-20",
+        "source": "https://www.theportobellobookshop.com/9781646094486",
+        "image": "/images/c9781646094486.webp"
+      },
+      {
+        "n": "7",
+        "kind": "manga",
+        "isbn": "9798899100024",
+        "date": "2026-07-07",
+        "source": "https://www.theportobellobookshop.com/9798899100024",
+        "image": "/images/c9798899100024.webp"
+      },
+      {
+        "n": "8",
+        "kind": "manga",
+        "isbn": "9798899100376",
+        "date": "2026-11-17",
+        "source": "https://www.theportobellobookshop.com/9798899100376",
+        "image": "/images/c9798899100376.webp"
+      }
+    ],
+    "provider": "port"
+  },
+  "one": {
+    "title": "One Piece",
+    "year": 1999,
+    "genres": [
+      "Adventure",
+      "Action",
+      "Fantasy"
+    ],
+    "description": "Monkey D. Luffy sets out to find the greatest treasure on the seas and become King of the Pirates. Along the way, he assembles a crew of friends with impossible dreams of their own.",
+    "mal": 21,
+    "score": 8.72,
+    "al": 21,
+    "alScore": 87,
+    "age": "PG-13",
+    "banner": "/images/bal21.jpg",
+    "seasons": [
+      {
+        "number": 1,
+        "image": "/images/se1.png",
+        "dub": true
+      },
+      {
+        "number": 2,
+        "image": "/images/se2.png",
+        "dub": true
+      },
+      {
+        "number": 3,
+        "image": "/images/se3.png",
+        "dub": true
+      },
+      {
+        "number": 4,
+        "image": "/images/se4.png",
+        "dub": true
+      },
+      {
+        "number": 5,
+        "image": "/images/se5.png",
+        "dub": true
+      },
+      {
+        "number": 6,
+        "image": "/images/se6.png",
+        "dub": true
+      },
+      {
+        "number": 7,
+        "image": "/images/se7.png",
+        "dub": true
+      },
+      {
+        "number": 8,
+        "image": "/images/se8.jpg",
+        "dub": true
+      },
+      {
+        "number": 9,
+        "image": "/images/se9.jpg",
+        "dub": true
+      },
+      {
+        "number": 10,
+        "image": "/images/se10.jpg",
+        "dub": true
+      },
+      {
+        "number": 11,
+        "image": "/images/se11.png",
+        "dub": true
+      },
+      {
+        "number": 12,
+        "image": "/images/se12.png",
+        "dub": true
+      },
+      {
+        "number": 13,
+        "image": "/images/se13.jpg",
+        "dub": true
+      },
+      {
+        "number": 14,
+        "image": "/images/se14.jpg",
+        "dub": true
+      },
+      {
+        "number": 15,
+        "image": "/images/se15.png",
+        "dub": true
+      },
+      {
+        "number": 16,
+        "image": "/images/se16.png",
+        "dub": true
+      },
+      {
+        "number": 17,
+        "image": "/images/se17.png",
+        "dub": true
+      },
+      {
+        "number": 18,
+        "image": "/images/se18.png",
+        "dub": true
+      },
+      {
+        "number": 19,
+        "image": "/images/se19.png",
+        "dub": true
+      },
+      {
+        "number": 20,
+        "image": "/images/se20.png",
+        "dub": true
+      },
+      {
+        "number": 21,
+        "image": "/images/tv2024.jpg",
+        "dub": true
+      },
+      {
+        "number": 22,
+        "image": "/images/al21.jpg",
+        "dub": null
+      }
+    ],
+    "kind": "manga",
+    "why": "An ensemble adventure about unlikely friends chasing their dreams.",
+    "books": [
+      {
+        "n": "1",
+        "kind": "manga",
+        "isbn": "9781569319017",
+        "date": "2008-10-06",
+        "source": "https://www.theportobellobookshop.com/9781569319017",
+        "image": "/images/c9781569319017.jpg"
+      },
+      {
+        "n": "2",
+        "kind": "manga",
+        "isbn": "9781591160571",
+        "date": "2008-10-06",
+        "source": "https://www.theportobellobookshop.com/9781591160571",
+        "image": "/images/c9781591160571.jpg"
+      },
+      {
+        "n": "3",
+        "kind": "manga",
+        "isbn": "9781591161844",
+        "date": "2008-10-06",
+        "source": "https://www.theportobellobookshop.com/9781591161844",
+        "image": "/images/c9781591161844.jpg"
+      },
+      {
+        "n": "4",
+        "kind": "manga",
+        "isbn": "9781591163374",
+        "date": "2008-10-06",
+        "source": "https://www.theportobellobookshop.com/9781591163374",
+        "image": "/images/c9781591163374.jpg"
+      },
+      {
+        "n": "5",
+        "kind": "manga",
+        "isbn": "9781591166153",
+        "date": "2008-10-06",
+        "source": "https://www.theportobellobookshop.com/9781591166153",
+        "image": "/images/c9781591166153.jpg"
+      },
+      {
+        "n": "6",
+        "kind": "manga",
+        "isbn": "9781591167235",
+        "date": "2008-10-06",
+        "source": "https://www.theportobellobookshop.com/9781591167235",
+        "image": "/images/c9781591167235.jpg"
+      },
+      {
+        "n": "7",
+        "kind": "manga",
+        "isbn": "9781591168522",
+        "date": "2008-10-06",
+        "source": "https://www.theportobellobookshop.com/9781591168522",
+        "image": "/images/c9781591168522.jpg"
+      },
+      {
+        "n": "8",
+        "kind": "manga",
+        "isbn": "9781421500751",
+        "date": "2008-10-06",
+        "source": "https://www.theportobellobookshop.com/9781421500751",
+        "image": "/images/c9781421500751.jpg"
+      },
+      {
+        "n": "9",
+        "kind": "manga",
+        "isbn": "9781421501918",
+        "date": "2008-10-06",
+        "source": "https://www.theportobellobookshop.com/9781421501918",
+        "image": "/images/c9781421501918.jpg"
+      },
+      {
+        "n": "10",
+        "kind": "manga",
+        "isbn": "9781421504063",
+        "date": "2008-10-06",
+        "source": "https://www.theportobellobookshop.com/9781421504063",
+        "image": "/images/c9781421504063.jpg"
+      },
+      {
+        "n": "11",
+        "kind": "manga",
+        "isbn": "9781421506630",
+        "date": "2008-10-06",
+        "source": "https://www.theportobellobookshop.com/9781421506630",
+        "image": "/images/c9781421506630.jpg"
+      },
+      {
+        "n": "12",
+        "kind": "manga",
+        "isbn": "9781421506647",
+        "date": "2008-10-06",
+        "source": "https://www.theportobellobookshop.com/9781421506647",
+        "image": "/images/c9781421506647.jpg"
+      },
+      {
+        "n": "13",
+        "kind": "manga",
+        "isbn": "9781421506654",
+        "date": "2008-01-07",
+        "source": "https://www.theportobellobookshop.com/9781421506654",
+        "image": "/images/c9781421506654.jpg"
+      },
+      {
+        "n": "14",
+        "kind": "manga",
+        "isbn": "9781421510910",
+        "date": "2008-04-07",
+        "source": "https://www.theportobellobookshop.com/9781421510910",
+        "image": "/images/c9781421510910.jpg"
+      },
+      {
+        "n": "15",
+        "kind": "manga",
+        "isbn": "9781421510927",
+        "date": "2008-07-07",
+        "source": "https://www.theportobellobookshop.com/9781421510927",
+        "image": "/images/c9781421510927.jpg"
+      },
+      {
+        "n": "16",
+        "kind": "manga",
+        "isbn": "9781421510934",
+        "date": "2008-09-01",
+        "source": "https://www.theportobellobookshop.com/9781421510934",
+        "image": "/images/c9781421510934.jpg"
+      },
+      {
+        "n": "17",
+        "kind": "manga",
+        "isbn": "9781421515113",
+        "date": "2008-11-03",
+        "source": "https://www.theportobellobookshop.com/9781421515113",
+        "image": "/images/c9781421515113.jpg"
+      },
+      {
+        "n": "18",
+        "kind": "manga",
+        "isbn": "9781421515120",
+        "date": "2009-01-05",
+        "source": "https://www.theportobellobookshop.com/9781421515120",
+        "image": "/images/c9781421515120.jpg"
+      },
+      {
+        "n": "19",
+        "kind": "manga",
+        "isbn": "9781421515137",
+        "date": "2009-03-02",
+        "source": "https://www.theportobellobookshop.com/9781421515137",
+        "image": "/images/c9781421515137.jpg"
+      },
+      {
+        "n": "20",
+        "kind": "manga",
+        "isbn": "9781421515144",
+        "date": "2009-05-05",
+        "source": "https://www.theportobellobookshop.com/9781421515144",
+        "image": "/images/c9781421515144.jpg"
+      },
+      {
+        "n": "21",
+        "kind": "manga",
+        "isbn": "9781421524290",
+        "date": "2009-07-06",
+        "source": "https://www.theportobellobookshop.com/9781421524290",
+        "image": "/images/c9781421524290.jpg"
+      },
+      {
+        "n": "22",
+        "kind": "manga",
+        "isbn": "9781421524306",
+        "date": "2009-10-29",
+        "source": "https://www.theportobellobookshop.com/9781421524306",
+        "image": "/images/c9781421524306.jpg"
+      },
+      {
+        "n": "23",
+        "kind": "manga",
+        "isbn": "9781421528441",
+        "date": "2010-01-07",
+        "source": "https://www.theportobellobookshop.com/9781421528441",
+        "image": "/images/c9781421528441.jpg"
+      },
+      {
+        "n": "24",
+        "kind": "manga",
+        "isbn": "9781421528458",
+        "date": "2010-02-04",
+        "source": "https://www.theportobellobookshop.com/9781421528458",
+        "image": "/images/c9781421528458.jpg"
+      },
+      {
+        "n": "25",
+        "kind": "manga",
+        "isbn": "9781421528465",
+        "date": "2010-02-04",
+        "source": "https://www.theportobellobookshop.com/9781421528465",
+        "image": "/images/c9781421528465.jpg"
+      },
+      {
+        "n": "26",
+        "kind": "manga",
+        "isbn": "9781421534428",
+        "date": "2010-02-04",
+        "source": "https://www.theportobellobookshop.com/9781421534428",
+        "image": "/images/c9781421534428.jpg"
+      },
+      {
+        "n": "27",
+        "kind": "manga",
+        "isbn": "9781421534435",
+        "date": "2010-02-04",
+        "source": "https://www.theportobellobookshop.com/9781421534435",
+        "image": "/images/c9781421534435.jpg"
+      },
+      {
+        "n": "28",
+        "kind": "manga",
+        "isbn": "9781421534442",
+        "date": "2010-02-04",
+        "source": "https://www.theportobellobookshop.com/9781421534442",
+        "image": "/images/c9781421534442.jpg"
+      },
+      {
+        "n": "29",
+        "kind": "manga",
+        "isbn": "9781421534459",
+        "date": "2010-03-04",
+        "source": "https://www.theportobellobookshop.com/9781421534459",
+        "image": "/images/c9781421534459.jpg"
+      },
+      {
+        "n": "30",
+        "kind": "manga",
+        "isbn": "9781421534466",
+        "date": "2010-03-04",
+        "source": "https://www.theportobellobookshop.com/9781421534466",
+        "image": "/images/c9781421534466.jpg"
+      },
+      {
+        "n": "31",
+        "kind": "manga",
+        "isbn": "9781421534473",
+        "date": "2010-03-04",
+        "source": "https://www.theportobellobookshop.com/9781421534473",
+        "image": "/images/c9781421534473.jpg"
+      },
+      {
+        "n": "32",
+        "kind": "manga",
+        "isbn": "9781421534480",
+        "date": "2010-03-04",
+        "source": "https://www.theportobellobookshop.com/9781421534480",
+        "image": "/images/c9781421534480.jpg"
+      },
+      {
+        "n": "33",
+        "kind": "manga",
+        "isbn": "9781421534497",
+        "date": "2010-03-04",
+        "source": "https://www.theportobellobookshop.com/9781421534497",
+        "image": "/images/c9781421534497.jpg"
+      },
+      {
+        "n": "34",
+        "kind": "manga",
+        "isbn": "9781421534503",
+        "date": "2010-04-01",
+        "source": "https://www.theportobellobookshop.com/9781421534503",
+        "image": "/images/c9781421534503.jpg"
+      },
+      {
+        "n": "35",
+        "kind": "manga",
+        "isbn": "9781421534510",
+        "date": "2010-04-01",
+        "source": "https://www.theportobellobookshop.com/9781421534510",
+        "image": "/images/c9781421534510.jpg"
+      },
+      {
+        "n": "36",
+        "kind": "manga",
+        "isbn": "9781421534527",
+        "date": "2010-04-01",
+        "source": "https://www.theportobellobookshop.com/9781421534527",
+        "image": "/images/c9781421534527.jpg"
+      },
+      {
+        "n": "37",
+        "kind": "manga",
+        "isbn": "9781421534534",
+        "date": "2010-04-01",
+        "source": "https://www.theportobellobookshop.com/9781421534534",
+        "image": "/images/c9781421534534.jpg"
+      },
+      {
+        "n": "38",
+        "kind": "manga",
+        "isbn": "9781421534541",
+        "date": "2010-04-01",
+        "source": "https://www.theportobellobookshop.com/9781421534541",
+        "image": "/images/c9781421534541.jpg"
+      },
+      {
+        "n": "39",
+        "kind": "manga",
+        "isbn": "9781421534558",
+        "date": "2010-04-29",
+        "source": "https://www.theportobellobookshop.com/9781421534558",
+        "image": "/images/c9781421534558.jpg"
+      },
+      {
+        "n": "40",
+        "kind": "manga",
+        "isbn": "9781421534565",
+        "date": "2010-04-29",
+        "source": "https://www.theportobellobookshop.com/9781421534565",
+        "image": "/images/c9781421534565.jpg"
+      },
+      {
+        "n": "41",
+        "kind": "manga",
+        "isbn": "9781421534572",
+        "date": "2010-04-29",
+        "source": "https://www.theportobellobookshop.com/9781421534572",
+        "image": "/images/c9781421534572.jpg"
+      },
+      {
+        "n": "42",
+        "kind": "manga",
+        "isbn": "9781421534589",
+        "date": "2010-04-29",
+        "source": "https://www.theportobellobookshop.com/9781421534589",
+        "image": "/images/c9781421534589.jpg"
+      },
+      {
+        "n": "43",
+        "kind": "manga",
+        "isbn": "9781421534596",
+        "date": "2010-04-29",
+        "source": "https://www.theportobellobookshop.com/9781421534596",
+        "image": "/images/c9781421534596.jpg"
+      },
+      {
+        "n": "44",
+        "kind": "manga",
+        "isbn": "9781421534602",
+        "date": "2010-05-27",
+        "source": "https://www.theportobellobookshop.com/9781421534602",
+        "image": "/images/c9781421534602.jpg"
+      },
+      {
+        "n": "45",
+        "kind": "manga",
+        "isbn": "9781421534619",
+        "date": "2010-05-27",
+        "source": "https://www.theportobellobookshop.com/9781421534619",
+        "image": "/images/c9781421534619.jpg"
+      },
+      {
+        "n": "46",
+        "kind": "manga",
+        "isbn": "9781421534626",
+        "date": "2010-05-27",
+        "source": "https://www.theportobellobookshop.com/9781421534626",
+        "image": "/images/c9781421534626.jpg"
+      },
+      {
+        "n": "47",
+        "kind": "manga",
+        "isbn": "9781421534633",
+        "date": "2010-05-27",
+        "source": "https://www.theportobellobookshop.com/9781421534633",
+        "image": "/images/c9781421534633.jpg"
+      },
+      {
+        "n": "48",
+        "kind": "manga",
+        "isbn": "9781421534640",
+        "date": "2010-05-27",
+        "source": "https://www.theportobellobookshop.com/9781421534640",
+        "image": "/images/c9781421534640.jpg"
+      },
+      {
+        "n": "49",
+        "kind": "manga",
+        "isbn": "9781421534657",
+        "date": "2010-07-08",
+        "source": "https://www.theportobellobookshop.com/9781421534657",
+        "image": "/images/c9781421534657.jpg"
+      },
+      {
+        "n": "50",
+        "kind": "manga",
+        "isbn": "9781421534664",
+        "date": "2010-07-08",
+        "source": "https://www.theportobellobookshop.com/9781421534664",
+        "image": "/images/c9781421534664.jpg"
+      },
+      {
+        "n": "51",
+        "kind": "manga",
+        "isbn": "9781421534671",
+        "date": "2010-07-08",
+        "source": "https://www.theportobellobookshop.com/9781421534671",
+        "image": "/images/c9781421534671.jpg"
+      },
+      {
+        "n": "52",
+        "kind": "manga",
+        "isbn": "9781421534688",
+        "date": "2010-07-08",
+        "source": "https://www.theportobellobookshop.com/9781421534688",
+        "image": "/images/c9781421534688.jpg"
+      },
+      {
+        "n": "53",
+        "kind": "manga",
+        "isbn": "9781421534695",
+        "date": "2010-07-08",
+        "source": "https://www.theportobellobookshop.com/9781421534695",
+        "image": "/images/c9781421534695.jpg"
+      },
+      {
+        "n": "54",
+        "kind": "manga",
+        "isbn": "9781421534701",
+        "date": "2010-08-05",
+        "source": "https://www.theportobellobookshop.com/9781421534701",
+        "image": "/images/c9781421534701.jpg"
+      },
+      {
+        "n": "55",
+        "kind": "manga",
+        "isbn": "9781421534718",
+        "date": "2010-11-01",
+        "source": "https://www.theportobellobookshop.com/9781421534718",
+        "image": "/images/c9781421534718.jpg"
+      },
+      {
+        "n": "56",
+        "kind": "manga",
+        "isbn": "9781421538501",
+        "date": "2011-02-17",
+        "source": "https://www.theportobellobookshop.com/9781421538501",
+        "image": "/images/c9781421538501.jpg"
+      },
+      {
+        "n": "57",
+        "kind": "manga",
+        "isbn": "9781421538518",
+        "date": "2011-06-23",
+        "source": "https://www.theportobellobookshop.com/9781421538518",
+        "image": "/images/c9781421538518.jpg"
+      },
+      {
+        "n": "58",
+        "kind": "manga",
+        "isbn": "9781421539263",
+        "date": "2011-09-15",
+        "source": "https://www.theportobellobookshop.com/9781421539263",
+        "image": "/images/c9781421539263.jpg"
+      },
+      {
+        "n": "59",
+        "kind": "manga",
+        "isbn": "9781421539591",
+        "date": "2011-12-08",
+        "source": "https://www.theportobellobookshop.com/9781421539591",
+        "image": "/images/c9781421539591.jpg"
+      },
+      {
+        "n": "60",
+        "kind": "manga",
+        "isbn": "9781421540856",
+        "date": "2012-01-19",
+        "source": "https://www.theportobellobookshop.com/9781421540856",
+        "image": "/images/c9781421540856.jpg"
+      },
+      {
+        "n": "61",
+        "kind": "manga",
+        "isbn": "9781421541440",
+        "date": "2012-03-15",
+        "source": "https://www.theportobellobookshop.com/9781421541440",
+        "image": "/images/c9781421541440.jpg"
+      },
+      {
+        "n": "62",
+        "kind": "manga",
+        "isbn": "9781421541969",
+        "date": "2012-05-10",
+        "source": "https://www.theportobellobookshop.com/9781421541969",
+        "image": "/images/c9781421541969.jpg"
+      },
+      {
+        "n": "63",
+        "kind": "manga",
+        "isbn": "9781421543079",
+        "date": "2012-07-19",
+        "source": "https://www.theportobellobookshop.com/9781421543079",
+        "image": "/images/c9781421543079.jpg"
+      },
+      {
+        "n": "64",
+        "kind": "manga",
+        "isbn": "9781421543291",
+        "date": "2012-09-27",
+        "source": "https://www.theportobellobookshop.com/9781421543291",
+        "image": "/images/c9781421543291.jpg"
+      },
+      {
+        "n": "65",
+        "kind": "manga",
+        "isbn": "9781421549798",
+        "date": "2012-11-22",
+        "source": "https://www.theportobellobookshop.com/9781421549798",
+        "image": "/images/c9781421549798.jpg"
+      },
+      {
+        "n": "66",
+        "kind": "manga",
+        "isbn": "9781421552378",
+        "date": "2013-03-28",
+        "source": "https://www.theportobellobookshop.com/9781421552378",
+        "image": "/images/c9781421552378.jpg"
+      },
+      {
+        "n": "67",
+        "kind": "manga",
+        "isbn": "9781421553719",
+        "date": "2013-06-20",
+        "source": "https://www.theportobellobookshop.com/9781421553719",
+        "image": "/images/c9781421553719.jpg"
+      },
+      {
+        "n": "68",
+        "kind": "manga",
+        "isbn": "9781421558813",
+        "date": "2013-09-26",
+        "source": "https://www.theportobellobookshop.com/9781421558813",
+        "image": "/images/c9781421558813.jpg"
+      },
+      {
+        "n": "69",
+        "kind": "manga",
+        "isbn": "9781421561431",
+        "date": "2013-12-05",
+        "source": "https://www.theportobellobookshop.com/9781421561431",
+        "image": "/images/c9781421561431.jpg"
+      },
+      {
+        "n": "70",
+        "kind": "manga",
+        "isbn": "9781421564609",
+        "date": "2014-03-27",
+        "source": "https://www.theportobellobookshop.com/9781421564609",
+        "image": "/images/c9781421564609.jpg"
+      },
+      {
+        "n": "71",
+        "kind": "manga",
+        "isbn": "9781421569451",
+        "date": "2014-06-19",
+        "source": "https://www.theportobellobookshop.com/9781421569451",
+        "image": "/images/c9781421569451.jpg"
+      },
+      {
+        "n": "72",
+        "kind": "manga",
+        "isbn": "9781421573441",
+        "date": "2014-09-25",
+        "source": "https://www.theportobellobookshop.com/9781421573441",
+        "image": "/images/c9781421573441.jpg"
+      },
+      {
+        "n": "73",
+        "kind": "manga",
+        "isbn": "9781421576831",
+        "date": "2015-01-15",
+        "source": "https://www.theportobellobookshop.com/9781421576831",
+        "image": "/images/c9781421576831.jpg"
+      },
+      {
+        "n": "74",
+        "kind": "manga",
+        "isbn": "9781421578675",
+        "date": "2015-04-23",
+        "source": "https://www.theportobellobookshop.com/9781421578675",
+        "image": "/images/c9781421578675.jpg"
+      },
+      {
+        "n": "75",
+        "kind": "manga",
+        "isbn": "9781421580296",
+        "date": "2015-08-27",
+        "source": "https://www.theportobellobookshop.com/9781421580296",
+        "image": "/images/c9781421580296.jpg"
+      },
+      {
+        "n": "76",
+        "kind": "manga",
+        "isbn": "9781421582603",
+        "date": "2015-11-19",
+        "source": "https://www.theportobellobookshop.com/9781421582603",
+        "image": "/images/c9781421582603.jpg"
+      },
+      {
+        "n": "77",
+        "kind": "manga",
+        "isbn": "9781421585147",
+        "date": "2016-02-25",
+        "source": "https://www.theportobellobookshop.com/9781421585147",
+        "image": "/images/c9781421585147.jpg"
+      },
+      {
+        "n": "78",
+        "kind": "manga",
+        "isbn": "9781421585840",
+        "date": "2016-05-19",
+        "source": "https://www.theportobellobookshop.com/9781421585840",
+        "image": "/images/c9781421585840.jpg"
+      },
+      {
+        "n": "79",
+        "kind": "manga",
+        "isbn": "9781421588155",
+        "date": "2016-08-25",
+        "source": "https://www.theportobellobookshop.com/9781421588155",
+        "image": "/images/c9781421588155.jpg"
+      },
+      {
+        "n": "80",
+        "kind": "manga",
+        "isbn": "9781421590240",
+        "date": "2016-11-17",
+        "source": "https://www.theportobellobookshop.com/9781421590240",
+        "image": "/images/c9781421590240.jpg"
+      },
+      {
+        "n": "81",
+        "kind": "manga",
+        "isbn": "9781421591599",
+        "date": "2017-02-23",
+        "source": "https://www.theportobellobookshop.com/9781421591599",
+        "image": "/images/c9781421591599.jpg"
+      },
+      {
+        "n": "82",
+        "kind": "manga",
+        "isbn": "9781421592695",
+        "date": "2017-05-18",
+        "source": "https://www.theportobellobookshop.com/9781421592695",
+        "image": "/images/c9781421592695.jpg"
+      },
+      {
+        "n": "83",
+        "kind": "manga",
+        "isbn": "9781421594330",
+        "date": "2017-08-24",
+        "source": "https://www.theportobellobookshop.com/9781421594330",
+        "image": "/images/c9781421594330.jpg"
+      },
+      {
+        "n": "84",
+        "kind": "manga",
+        "isbn": "9781421597003",
+        "date": "2017-11-16",
+        "source": "https://www.theportobellobookshop.com/9781421597003",
+        "image": "/images/c9781421597003.jpg"
+      },
+      {
+        "n": "85",
+        "kind": "manga",
+        "isbn": "9781421598208",
+        "date": "2018-03-22",
+        "source": "https://www.theportobellobookshop.com/9781421598208",
+        "image": "/images/c9781421598208.jpg"
+      },
+      {
+        "n": "86",
+        "kind": "manga",
+        "isbn": "9781974700424",
+        "date": "2018-05-17",
+        "source": "https://www.theportobellobookshop.com/9781974700424",
+        "image": "/images/c9781974700424.jpg"
+      },
+      {
+        "n": "87",
+        "kind": "manga",
+        "isbn": "9781974701414",
+        "date": "2018-08-23",
+        "source": "https://www.theportobellobookshop.com/9781974701414",
+        "image": "/images/c9781974701414.jpg"
+      },
+      {
+        "n": "88",
+        "kind": "manga",
+        "isbn": "9781974703784",
+        "date": "2018-11-15",
+        "source": "https://www.theportobellobookshop.com/9781974703784",
+        "image": "/images/c9781974703784.jpg"
+      },
+      {
+        "n": "89",
+        "kind": "manga",
+        "isbn": "9781974705214",
+        "date": "2019-02-21",
+        "source": "https://www.theportobellobookshop.com/9781974705214",
+        "image": "/images/c9781974705214.jpg"
+      },
+      {
+        "n": "90",
+        "kind": "manga",
+        "isbn": "9781974707003",
+        "date": "2019-05-16",
+        "source": "https://www.theportobellobookshop.com/9781974707003",
+        "image": "/images/c9781974707003.jpg"
+      },
+      {
+        "n": "91",
+        "kind": "manga",
+        "isbn": "9781974707010",
+        "date": "2019-08-22",
+        "source": "https://www.theportobellobookshop.com/9781974707010",
+        "image": "/images/c9781974707010.jpg"
+      },
+      {
+        "n": "92",
+        "kind": "manga",
+        "isbn": "9781974710157",
+        "date": "2019-11-28",
+        "source": "https://www.theportobellobookshop.com/9781974710157",
+        "image": "/images/c9781974710157.jpg"
+      },
+      {
+        "n": "93",
+        "kind": "manga",
+        "isbn": "9781974712557",
+        "date": "2020-04-30",
+        "source": "https://www.theportobellobookshop.com/9781974712557",
+        "image": "/images/c9781974712557.jpg"
+      },
+      {
+        "n": "94",
+        "kind": "manga",
+        "isbn": "9781974715374",
+        "date": "2020-08-20",
+        "source": "https://www.theportobellobookshop.com/9781974715374",
+        "image": "/images/c9781974715374.jpg"
+      },
+      {
+        "n": "95",
+        "kind": "manga",
+        "isbn": "9781974718139",
+        "date": "2021-01-21",
+        "source": "https://www.theportobellobookshop.com/9781974718139",
+        "image": "/images/c9781974718139.jpg"
+      },
+      {
+        "n": "96",
+        "kind": "manga",
+        "isbn": "9781974719990",
+        "date": "2021-05-13",
+        "source": "https://www.theportobellobookshop.com/9781974719990",
+        "image": "/images/c9781974719990.jpg"
+      },
+      {
+        "n": "97",
+        "kind": "manga",
+        "isbn": "9781974722891",
+        "date": "2021-10-28",
+        "source": "https://www.theportobellobookshop.com/9781974722891",
+        "image": "/images/c9781974722891.jpg"
+      },
+      {
+        "n": "98",
+        "kind": "manga",
+        "isbn": "9781974725199",
+        "date": "2022-02-03",
+        "source": "https://www.theportobellobookshop.com/9781974725199",
+        "image": "/images/c9781974725199.jpg"
+      },
+      {
+        "n": "99",
+        "kind": "manga",
+        "isbn": "9781974729005",
+        "date": "2022-06-23",
+        "source": "https://www.theportobellobookshop.com/9781974729005",
+        "image": "/images/c9781974729005.jpg"
+      },
+      {
+        "n": "100",
+        "kind": "manga",
+        "isbn": "9781974732173",
+        "date": "2022-09-01",
+        "source": "https://www.theportobellobookshop.com/9781974732173",
+        "image": "/images/c9781974732173.jpg"
+      },
+      {
+        "n": "101",
+        "kind": "manga",
+        "isbn": "9781974734207",
+        "date": "2023-01-05",
+        "source": "https://www.theportobellobookshop.com/9781974734207",
+        "image": "/images/c9781974734207.jpg"
+      },
+      {
+        "n": "102",
+        "kind": "manga",
+        "isbn": "9781974736553",
+        "date": "2023-05-11",
+        "source": "https://www.theportobellobookshop.com/9781974736553",
+        "image": "/images/c9781974736553.jpg"
+      },
+      {
+        "n": "103",
+        "kind": "manga",
+        "isbn": "9781974738700",
+        "date": "2023-08-03",
+        "source": "https://www.theportobellobookshop.com/9781974738700",
+        "image": "/images/c9781974738700.jpg"
+      },
+      {
+        "n": "104",
+        "kind": "manga",
+        "isbn": "9781974741298",
+        "date": "2023-12-21",
+        "source": "https://www.theportobellobookshop.com/9781974741298",
+        "image": "/images/c9781974741298.jpg"
+      },
+      {
+        "n": "105",
+        "kind": "manga",
+        "isbn": "9781974743278",
+        "date": "2024-04-25",
+        "source": "https://www.theportobellobookshop.com/9781974743278",
+        "image": "/images/c9781974743278.jpg"
+      },
+      {
+        "n": "106",
+        "kind": "manga",
+        "isbn": "9781974745869",
+        "date": "2024-08-15",
+        "source": "https://www.theportobellobookshop.com/9781974745869",
+        "image": "/images/c9781974745869.jpg"
+      },
+      {
+        "n": "107",
+        "kind": "manga",
+        "isbn": "9781974749799",
+        "date": "2024-12-19",
+        "source": "https://www.theportobellobookshop.com/9781974749799",
+        "image": "/images/c9781974749799.jpg"
+      },
+      {
+        "n": "108",
+        "kind": "manga",
+        "isbn": "9781974752225",
+        "date": "2025-04-24",
+        "source": "https://www.theportobellobookshop.com/9781974752225",
+        "image": "/images/c9781974752225.jpg"
+      },
+      {
+        "n": "109",
+        "kind": "manga",
+        "isbn": "9781974755905",
+        "date": "2025-08-14",
+        "source": "https://www.theportobellobookshop.com/9781974755905",
+        "image": "/images/c9781974755905.jpg"
+      },
+      {
+        "n": "110",
+        "kind": "manga",
+        "isbn": "9781974758968",
+        "date": "2025-12-18",
+        "source": "https://www.theportobellobookshop.com/9781974758968",
+        "image": "/images/c9781974758968.jpg"
+      },
+      {
+        "n": "111",
+        "kind": "manga",
+        "isbn": "9781974762286",
+        "date": "2026-04-09",
+        "source": "https://www.theportobellobookshop.com/9781974762286",
+        "image": "/images/c9781974762286.jpg"
+      },
+      {
+        "n": "112",
+        "kind": "manga",
+        "isbn": "9781974716524",
+        "date": "2026-08-13",
+        "source": "https://www.theportobellobookshop.com/9781974716524",
+        "image": "/images/c9781974716524.jpg"
+      },
+      {
+        "n": "113",
+        "kind": "manga",
+        "isbn": "9781974766703",
+        "date": "2026-12-17",
+        "source": "https://www.theportobellobookshop.com/9781974766703",
+        "image": "/images/c9781974766703.jpg"
+      },
+      {
+        "n": "114",
+        "kind": "manga",
+        "isbn": "9781974771592",
+        "date": "2027-04-08",
+        "source": "https://www.theportobellobookshop.com/9781974771592",
+        "image": "/images/c9781974771592.jpg"
+      },
+      {
+        "n": "115",
+        "kind": "manga",
+        "isbn": "9781974774586",
+        "date": "2027-08-26",
+        "source": "https://www.theportobellobookshop.com/9781974774586",
+        "image": ""
+      }
+    ],
+    "provider": "viz"
+  },
+  "fri": {
+    "title": "Frieren: Beyond Journey’s End",
+    "year": 2023,
+    "genres": [
+      "Adventure",
+      "Fantasy",
+      "Drama"
+    ],
+    "description": "After her party defeats the Demon King, the elf mage Frieren outlives her companions. She sets off on another journey to understand the people she knew for such a short time.",
+    "mal": 52991,
+    "score": 9.24,
+    "al": 154587,
+    "alScore": 90,
+    "age": "PG-13",
+    "banner": "/images/bal154587.jpg",
+    "seasons": [
+      {
+        "number": 1,
+        "image": "/images/al154587.jpg",
+        "dub": true
+      },
+      {
+        "number": 2,
+        "image": "/images/al182255.jpg",
+        "dub": true
+      },
+      {
+        "number": 3,
+        "image": "/images/al209939.jpg",
+        "dub": null,
+        "upcoming": true,
+        "year": "Announced"
+      }
+    ],
+    "kind": "manga",
+    "why": "A long journey through a fantastical world with a close-knit party.",
+    "books": [
+      {
+        "n": "1",
+        "kind": "manga",
+        "isbn": "9781974725762",
+        "date": "2022-03-03",
+        "source": "https://www.theportobellobookshop.com/9781974725762",
+        "image": "/images/c9781974725762.jpg"
+      },
+      {
+        "n": "2",
+        "kind": "manga",
+        "isbn": "9781974727230",
+        "date": "2022-04-14",
+        "source": "https://www.theportobellobookshop.com/9781974727230",
+        "image": "/images/c9781974727230.jpg"
+      },
+      {
+        "n": "3",
+        "kind": "manga",
+        "isbn": "9781974727247",
+        "date": "2022-05-12",
+        "source": "https://www.theportobellobookshop.com/9781974727247",
+        "image": "/images/c9781974727247.jpg"
+      },
+      {
+        "n": "4",
+        "kind": "manga",
+        "isbn": "9781974727254",
+        "date": "2022-06-23",
+        "source": "https://www.theportobellobookshop.com/9781974727254",
+        "image": "/images/c9781974727254.jpg"
+      },
+      {
+        "n": "5",
+        "kind": "manga",
+        "isbn": "9781974730070",
+        "date": "2022-08-18",
+        "source": "https://www.theportobellobookshop.com/9781974730070",
+        "image": "/images/c9781974730070.jpg"
+      },
+      {
+        "n": "6",
+        "kind": "manga",
+        "isbn": "9781974734009",
+        "date": "2022-11-24",
+        "source": "https://www.theportobellobookshop.com/9781974734009",
+        "image": "/images/c9781974734009.jpg"
+      },
+      {
+        "n": "7",
+        "kind": "manga",
+        "isbn": "9781974736201",
+        "date": "2023-02-16",
+        "source": "https://www.theportobellobookshop.com/9781974736201",
+        "image": "/images/c9781974736201.jpg"
+      },
+      {
+        "n": "8",
+        "kind": "manga",
+        "isbn": "9781974738601",
+        "date": "2023-07-20",
+        "source": "https://www.theportobellobookshop.com/9781974738601",
+        "image": "/images/c9781974738601.jpg"
+      },
+      {
+        "n": "9",
+        "kind": "manga",
+        "isbn": "9781974740604",
+        "date": "2023-11-23",
+        "source": "https://www.theportobellobookshop.com/9781974740604",
+        "image": "/images/c9781974740604.jpg"
+      },
+      {
+        "n": "10",
+        "kind": "manga",
+        "isbn": "9781974743612",
+        "date": "2024-04-11",
+        "source": "https://www.theportobellobookshop.com/9781974743612",
+        "image": "/images/c9781974743612.jpg"
+      },
+      {
+        "n": "11",
+        "kind": "manga",
+        "isbn": "9781974748983",
+        "date": "2024-10-24",
+        "source": "https://www.theportobellobookshop.com/9781974748983",
+        "image": "/images/c9781974748983.jpg"
+      },
+      {
+        "n": "12",
+        "kind": "manga",
+        "isbn": "9781974751815",
+        "date": "2025-03-27",
+        "source": "https://www.theportobellobookshop.com/9781974751815",
+        "image": "/images/c9781974751815.jpg"
+      },
+      {
+        "n": "13",
+        "kind": "manga",
+        "isbn": "9781974752911",
+        "date": "2025-07-03",
+        "source": "https://www.theportobellobookshop.com/9781974752911",
+        "image": "/images/c9781974752911.jpg"
+      },
+      {
+        "n": "14",
+        "kind": "manga",
+        "isbn": "9781974761586",
+        "date": "2026-03-12",
+        "source": "https://www.theportobellobookshop.com/9781974761586",
+        "image": "/images/c9781974761586.jpg"
+      },
+      {
+        "n": "15",
+        "kind": "manga",
+        "isbn": "9781974769148",
+        "date": "2027-01-14",
+        "source": "https://www.theportobellobookshop.com/9781974769148",
+        "image": "/images/c9781974769148.jpg"
+      }
+    ],
+    "provider": "viz"
+  },
+  "delic": {
+    "title": "Delicious in Dungeon",
+    "year": 2024,
+    "genres": [
+      "Adventure",
+      "Comedy",
+      "Fantasy"
+    ],
+    "description": "Laios and his companions have lost their food, their money and a member of their party to a dragon. To get back down the dungeon in time, they’ll have to cook the monsters they meet.",
+    "mal": 52701,
+    "score": 8.58,
+    "al": 153518,
+    "alScore": 85,
+    "age": "17+",
+    "banner": "/images/bal153518.jpg",
+    "seasons": [
+      {
+        "number": 1,
+        "image": "/images/al153518.jpg",
+        "dub": true
+      },
+      {
+        "number": 2,
+        "image": "/images/al178031.png",
+        "dub": null,
+        "upcoming": true,
+        "year": "Announced"
+      }
+    ],
+    "kind": "manga",
+    "why": "A ragtag adventuring party with a taste for danger and monster cuisine.",
+    "books": [
+      {
+        "n": "1",
+        "kind": "manga",
+        "isbn": "9780316471855",
+        "date": "2017-05-23",
+        "source": "https://www.hachette.co.uk/titles/ryoko-kui-2/delicious-in-dungeon-vol-1/9780316471855/",
+        "image": "/images/c9780316471855.jpg"
+      },
+      {
+        "n": "2",
+        "kind": "manga",
+        "isbn": "9780316473057",
+        "date": "2017-08-22",
+        "source": "https://www.hachette.co.uk/titles/hachette-us/delicious-in-dungeon-vol-2/9780316473057/",
+        "image": "/images/c9780316473057.jpg"
+      },
+      {
+        "n": "3",
+        "kind": "manga",
+        "isbn": "9780316412797",
+        "date": "2017-11-14",
+        "source": "https://www.hachette.co.uk/titles/abigail-blackman/delicious-in-dungeon-vol-3/9780316412797/",
+        "image": "/images/c9780316412797.jpg"
+      },
+      {
+        "n": "4",
+        "kind": "manga",
+        "isbn": "9780316446402",
+        "date": "2018-02-27",
+        "source": "https://www.hachette.co.uk/titles/abigail-blackman/delicious-in-dungeon-vol-4/9780316446402/",
+        "image": "/images/c9780316446402.jpg"
+      },
+      {
+        "n": "5",
+        "kind": "manga",
+        "isbn": "9781975326449",
+        "date": "2018-05-22",
+        "source": "https://www.hachette.co.uk/titles/abigail-blackman/delicious-in-dungeon-vol-5/9781975326449/",
+        "image": "/images/c9781975326449.jpg"
+      },
+      {
+        "n": "6",
+        "kind": "manga",
+        "isbn": "9781975328054",
+        "date": "2018-11-13",
+        "source": "https://www.hachette.co.uk/titles/abigail-blackman/delicious-in-dungeon-vol-6/9781975328054/",
+        "image": "/images/c9781975328054.jpg"
+      },
+      {
+        "n": "7",
+        "kind": "manga",
+        "isbn": "9781975358587",
+        "date": "2019-11-12",
+        "source": "https://www.hachette.co.uk/titles/abigail-blackman/delicious-in-dungeon-vol-7/9781975358587/",
+        "image": "/images/c9781975358587.jpg"
+      },
+      {
+        "n": "8",
+        "kind": "manga",
+        "isbn": "9781975399405",
+        "date": "2020-03-17",
+        "source": "https://www.hachette.co.uk/titles/abigail-blackman/delicious-in-dungeon-vol-8/9781975399405/",
+        "image": "/images/c9781975399405.jpg"
+      },
+      {
+        "n": "9",
+        "kind": "manga",
+        "isbn": "9781975320164",
+        "date": "2021-01-19",
+        "source": "https://www.hachette.co.uk/titles/abigail-blackman/delicious-in-dungeon-vol-9/9781975320164/",
+        "image": "/images/c9781975320164.jpg"
+      },
+      {
+        "n": "10",
+        "kind": "manga",
+        "isbn": "9781975335588",
+        "date": "2022-03-08",
+        "source": "https://www.hachette.co.uk/titles/abigail-blackman/delicious-in-dungeon-vol-10/9781975335588/",
+        "image": "/images/c9781975335588.jpg"
+      },
+      {
+        "n": "11",
+        "kind": "manga",
+        "isbn": "9781975346720",
+        "date": "2022-08-23",
+        "source": "https://www.hachette.co.uk/titles/abigail-blackman/delicious-in-dungeon-vol-11/9781975346720/",
+        "image": "/images/c9781975346720.jpg"
+      },
+      {
+        "n": "12",
+        "kind": "manga",
+        "isbn": "9781975367985",
+        "date": "2023-05-23",
+        "source": "https://www.hachette.co.uk/titles/abigail-blackman/delicious-in-dungeon-vol-12/9781975367985/",
+        "image": "/images/c9781975367985.jpg"
+      },
+      {
+        "n": "13",
+        "kind": "manga",
+        "isbn": "9781975393854",
+        "date": "2024-03-19",
+        "source": "https://www.hachette.co.uk/titles/abigail-blackman/delicious-in-dungeon-vol-13/9781975393854/",
+        "image": "/images/c9781975393854.jpg"
+      },
+      {
+        "n": "14",
+        "kind": "manga",
+        "isbn": "9798855400359",
+        "date": "2024-07-23",
+        "source": "https://www.hachette.co.uk/titles/abigail-blackman/delicious-in-dungeon-vol-14/9798855400359/",
+        "image": "/images/c9798855400359.jpg"
+      }
+    ]
+  }
+}
