@@ -23,19 +23,7 @@ Open [ShelfCheck](http://127.0.0.1:8092/). On macOS you can also double-click **
 
 A fresh checkout includes nine starter series and starts with empty follows, ownership and watched lists. The app uses local artwork in `web/images/` when available. Otherwise, your browser loads the referenced images from their original hosts. Image availability depends on those hosts.
 
-Git ignores the local library in `data/`, downloaded artwork, installed dependencies and deployment archives. Back up your library separately.
-
-## Legacy ZIP and Compose installation
-
-If using a source checkout, install the dependencies as above and run `python3 build_unraid.py` to create **ShelfCheck-Unraid.zip**. The bundle includes any local starter artwork, so keep it private.
-
-1. Unzip **ShelfCheck-Unraid.zip**. Copy its **app** folder into `/mnt/user/appdata/shelfcheck/`. Check that `/mnt/user/appdata/shelfcheck/app/app.py` exists. Keep the folder structure intact.
-2. Create `/mnt/user/appdata/shelfcheck/data`. The container runs as UID 99 and GID 100. Allow that user to read the app folder and write the data folder. For example, on a new install, run `install -d -o 99 -g 100 -m 775 /mnt/user/appdata/shelfcheck/data` on Unraid.
-3. To carry your Mac library to a **new** installation, copy the contents of the Mac project's **data** folder into the empty Unraid **data** folder before starting. Leave the folder empty for a fresh library. Existing installations should keep their current data folder.
-4. In Portainer, select the Unraid environment, open **Stacks → Add stack**, name it **shelfcheck**, paste **compose.yaml** into the web editor and deploy. Alternatively run `docker compose -f compose.yaml up -d` on Unraid from the directory that contains the YAML file. The first start pulls the official Python image.
-5. Visit `http://YOUR-UNRAID-IP:8092`. To change the host port, edit the first 8092 in the ports mapping. You can bind it to a specific LAN address by using `192.168.1.20:8092:8092` with your actual server address.
-
-Stop the stack before backing up or restoring the **data** folder. For updates replace only the **app** folder, then restart. Mac and Unraid installations have separate data. There is no automatic sync or migration from earlier SQLite prototypes.
+Git ignores the local library in `data/`, downloaded artwork, and installed dependencies. Back up your library separately.
 
 ## Use your library
 
