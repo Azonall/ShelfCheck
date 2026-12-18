@@ -6,7 +6,7 @@ ShelfCheck tracks English manga, light novels and anime in one shared library. M
 
 ## Install on Unraid
 
-Use [the built-in Docker manager](unraid/README.md) to install and update ShelfCheck from GitHub. The guide includes a command to add the **ShelfCheck** template, steps for moving an existing library and a fallback for private image updates. No plugins are required.
+Use [the built-in Docker manager](unraid/README.md) to install and update ShelfCheck from GitHub. The guide includes a command to add the **ShelfCheck** template, steps for moving an existing library and how to update without a GitHub token. No plugins are required.
 
 GitHub Actions tests app changes on `main` and publishes `ghcr.io/azonall/shelfcheck:latest`. You choose when to apply the update on Unraid. The template keeps library data in `/mnt/user/appdata/shelfcheck/data` across container replacements.
 

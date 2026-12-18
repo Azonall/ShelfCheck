@@ -1,24 +1,14 @@
 # ShelfCheck on Unraid
 
-Use Unraid's built-in **Docker** tab. The GitHub image includes the app, dependencies and starter catalogue. Only Docker needs GitHub credentials. Anyone on your network who can reach ShelfCheck can edit the library, so keep it on your trusted LAN.
+Use Unraid's built-in **Docker** tab. The GitHub image includes the app, dependencies and starter catalogue. With the container package set to **Public**, Unraid can install and update ShelfCheck without a GitHub account or token. Anyone on your network who can reach ShelfCheck can edit the library, so keep it on your trusted LAN.
 
 **Moving from the old ZIP or Compose setup?** Stop the old stack, disable its automatic restart and back up `/mnt/user/appdata/shelfcheck/data` before continuing. Keep that data directory. The new image already contains `/app`, so leave the old app folder unmapped. Run only one instance against the library.
 
-## 1. Sign in to GitHub Container Registry
+**Already using the GitHub image?** Keep your existing container and skip to [Update ShelfCheck](#update-shelfcheck). The image name and data path stay the same.
 
-While signed in as Azonall, [create a classic token with only read:packages selected](https://github.com/settings/tokens/new?scopes=read:packages&description=ShelfCheck%20Unraid). Choose an expiry and keep it in a password manager. This lets Docker [pull the private image from GitHub](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry).
+## 1. Add the ShelfCheck template once
 
-Open **Terminal** in Unraid's web interface and run
-
-```sh
-docker login ghcr.io -u Azonall
-```
-
-Paste the token at the **Password** prompt and press Enter. The terminal hides what you type. Wait for **Login Succeeded**. Keep the token out of the app template, scripts and chat.
-
-## 2. Add the ShelfCheck template once
-
-Start the array and Docker service. Paste this entire block into the Unraid terminal. It pulls the image, reads its [template](my-ShelfCheck.xml) and places it in [Unraid's user templates folder](https://forums.unraid.net/topic/197984-custom-apps-repository/). It preserves existing data and template settings.
+Start the array and Docker service. Open **Terminal** in Unraid and paste the entire block below. It pulls the image, reads its [template](my-ShelfCheck.xml) and places it in [Unraid's user templates folder](https://forums.unraid.net/topic/197984-custom-apps-repository/). It preserves existing data and template settings.
 
 ```sh
 (
@@ -41,13 +31,13 @@ Start the array and Docker service. Paste this entire block into the Unraid term
 
 For a fresh library, leave the new data directory empty. To move a Mac library, stop the Mac app and copy the contents of its `data` folder into the empty Unraid data directory before starting ShelfCheck. The container runs as UID 99 and GID 100 and needs write access to the directory. The Mac and server libraries are independent.
 
-## 3. Start ShelfCheck
+## 2. Start ShelfCheck
 
 1. Open **Docker → Add Container**. In **Template**, choose **ShelfCheck** under user templates. Refresh the page if it was already open.
 2. Check the host port and library path below, then click **Apply**. Change only the host port if 8092 is busy.
 3. Enable **Autostart** on the Docker tab. Click the ShelfCheck icon and choose **WebUI**, or visit `http://YOUR-UNRAID-IP:8092/`.
 
-If you prefer to enter the settings yourself, use **Add Container** with these values after signing in.
+If you prefer to enter the settings yourself, use **Add Container** with these values.
 
 | Setting | Value |
 | --- | --- |
@@ -65,7 +55,24 @@ When app changes reach `main`, [GitHub Actions](https://github.com/Azonall/Shelf
 
 1. Back up the data folder with ShelfCheck stopped before a major update.
 2. In [Unraid's Docker tab](https://docs.unraid.net/go/docker-management/), click **Check for Updates**, then apply the available ShelfCheck update.
-3. If the status says **not available** for the private image, turn on **Advanced View** and choose [Force Update](https://forums.unraid.net/topic/198767-private-docker-images-on-private-registry/) for ShelfCheck. If access is denied after a reboot or token expiry, repeat step 1 of the installation with a valid token and try again.
+3. If the status says **not available**, turn on **Advanced View** and choose [Force Update](https://forums.unraid.net/topic/198767-private-docker-images-on-private-registry/) for ShelfCheck.
 4. Open **WebUI** and check your library. The container is replaced and your mounted data stays in place.
 
 To roll back, edit the container's Repository to use `ghcr.io/azonall/shelfcheck:sha-<full-commit-sha>` from a previous successful build and click **Apply**. Restore a compatible data backup if needed. Switch back to `:latest` to resume normal updates.
+
+## Check anonymous access
+
+To test the download without using any saved login or changing a running container, paste this into the Unraid terminal.
+
+```sh
+(
+  set -eu
+  config=$(mktemp -d)
+  trap 'rm -rf -- "$config"' EXIT
+  docker --config "$config" pull ghcr.io/azonall/shelfcheck:latest
+)
+```
+
+If this succeeds but normal pulls fail, check for expired credentials. Only run `docker logout ghcr.io` if this host does not need that login for other private GitHub images.
+
+If GitHub denies the anonymous pull, the owner can open the [ShelfCheck package](https://github.com/Azonall/ShelfCheck/pkgs/container/shelfcheck) and check **Package settings → Danger Zone → Change visibility**. [GitHub allows anonymous downloads of public container packages](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility). Making a package public is irreversible. Keep the repository private. The image exposes the bundled Python, web files and starter catalogue to anyone who downloads it. Your personal records stay in the mounted data directory.
