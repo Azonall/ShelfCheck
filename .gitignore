@@ -13,6 +13,7 @@ shelfcheck*.json
 # Downloaded images and deployment outputs
 /web/images/
 /vendor/
+/ShelfCheck-Unraid/
 *.zip
 
 # Development

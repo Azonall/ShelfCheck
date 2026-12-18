@@ -4,6 +4,12 @@ ShelfCheck tracks English manga, light novels and anime in one shared library. M
 
 **Use on a trusted LAN.** Anyone who can reach the app can edit the collection. Keep port 8092 private. There is no login.
 
+## Install on Unraid
+
+Use [the built-in Docker manager](unraid/README.md) to install and update ShelfCheck from GitHub. The guide includes a command to add the **ShelfCheck** template, steps for moving an existing library and a fallback for private image updates. No plugins are required.
+
+GitHub Actions tests app changes on `main` and publishes `ghcr.io/azonall/shelfcheck:latest`. You choose when to apply the update on Unraid. The template keeps library data in `/mnt/user/appdata/shelfcheck/data` across container replacements.
+
 ## Run from source
 
 Use Python 3.9 or newer with pip. From the repository root, run
@@ -19,7 +25,7 @@ A fresh checkout includes nine starter series and starts with empty follows, own
 
 Git ignores the local library in `data/`, downloaded artwork, installed dependencies and deployment archives. Back up your library separately.
 
-## Install on Unraid
+## Legacy ZIP and Compose installation
 
 If using a source checkout, install the dependencies as above and run `python3 build_unraid.py` to create **ShelfCheck-Unraid.zip**. The bundle includes any local starter artwork, so keep it private.
 
