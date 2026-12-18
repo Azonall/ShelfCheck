@@ -25,13 +25,17 @@ start() {
   docker run -d --name "$name" --read-only --cap-drop=ALL --security-opt=no-new-privileges:true \
     -v "$data:/data" -p 127.0.0.1::8092 "$image"
   base="http://$(docker port "$name" 8092/tcp)"
-  curl --retry 10 --retry-connrefused --retry-delay 1 -fsS "$base/api/library" >/dev/null || {
+  # Docker can open the port before Python is listening, resetting the first request.
+  curl --retry 10 --retry-all-errors --retry-delay 1 --max-time 5 -fsS "$base/api/library" >/dev/null || {
     docker logs "$name"
     exit 1
   }
 }
 start
 curl -fsS "$base/" | grep -q ShelfCheck
+for asset in app.js style.css icons.svg mark.svg geist.woff2; do
+  curl -fsS "$base/$asset" >/dev/null
+done
 curl -fsS -H 'Content-Type: application/json' -d '{"id":"alya","number":1,"on":true}' "$base/api/watch" >/dev/null
 docker rm -f "$name"
 start
