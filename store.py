@@ -11,7 +11,7 @@ import re
 import shutil
 import sqlite3
 import time
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 DB_NAME = "shelfcheck.sqlite3"
@@ -41,6 +41,71 @@ MIGRATIONS = {
 LATEST = max(MIGRATIONS)
 
 
+ISBN = re.compile(r"[0-9X]{10,13}")
+TEXT_FIELDS = ("banner", "logo", "poster", "description")
+
+
+def _is_text(value):
+    return value is None or isinstance(value, str)
+
+
+def check_series(record):
+    """Reject imported records the interface cannot display safely."""
+    bad = ValueError("The export has an invalid series record.")
+    if not isinstance(record, dict) or not isinstance(record.get("title"), str):
+        raise bad
+    if not 1 <= len(record["title"]) <= 150:
+        raise bad
+    if record.get("kind") not in ("manga", "novel", "anime"):
+        raise ValueError("The export has an invalid series format.")
+    if not all(_is_text(record.get(f)) for f in TEXT_FIELDS):
+        raise bad
+    if record.get("year") is not None and not isinstance(record["year"], (str, int)):
+        raise bad
+    genres = record.get("genres", [])
+    if not isinstance(genres, list) or not all(isinstance(g, str) for g in genres):
+        raise bad
+    books, seasons = record.get("books", []), record.get("seasons", [])
+    if not isinstance(books, list) or not isinstance(seasons, list):
+        raise bad
+    for book in books:
+        if not isinstance(book, dict):
+            raise bad
+        try:
+            date.fromisoformat(book.get("date"))
+        except (TypeError, ValueError):
+            raise bad
+        if not (
+            isinstance(book.get("isbn"), str)
+            and ISBN.fullmatch(book["isbn"])
+            and isinstance(book.get("n"), str)
+            and book.get("kind") in ("manga", "novel")
+            and isinstance(book.get("source"), str)
+            and _is_text(book.get("image"))
+        ):
+            raise bad
+    for season in seasons:
+        if not isinstance(season, dict):
+            raise bad
+        number = season.get("number")
+        if not isinstance(number, int) or isinstance(number, bool):
+            raise bad
+        if not _is_text(season.get("image")):
+            raise bad
+
+
+def same_series(local, imported):
+    return (
+        local["title"].casefold() == imported["title"].casefold()
+        and local["kind"] == imported["kind"]
+    )
+
+
+def remap_item(item, alias):
+    key, dash, number = item.rpartition("-")
+    return f"{alias[key]}-{number}" if key in alias else item
+
+
 def stamp():
     return datetime.now().strftime("%Y%m%d-%H%M%S")
 
@@ -56,21 +121,38 @@ class Store:
         self.db.execute("PRAGMA foreign_keys = ON")
         self.db.execute("PRAGMA journal_mode = WAL")
         version = self.db.execute("PRAGMA user_version").fetchone()[0]
-        if version == 0:
-            self.migrate(0)
-            self.import_legacy()
-        elif version < LATEST:
-            self.backup_database("pre-migrate")
-            self.migrate(version)
-        self.backup_if_due()
+        try:
+            if version == 0:
+                self.migrate(0)
+                self.import_legacy()
+            elif version < LATEST:
+                self.backup_database("pre-migrate")
+                self.migrate(version)
+            self.backup_if_due()
+        except Exception:
+            self.db.close()
+            raise
 
     # Schema and migrations
 
     def migrate(self, version):
         for target in range(version + 1, LATEST + 1):
-            with self.db:
-                self.db.executescript("BEGIN;" + MIGRATIONS[target] + "COMMIT;")
+            # Run every statement of one migration in a single transaction, so a
+            # failure leaves the schema and user_version exactly as they were.
+            self.db.isolation_level = None
+            try:
+                self.db.execute("BEGIN IMMEDIATE")
+                for statement in MIGRATIONS[target].split(";"):
+                    if statement.strip():
+                        self.db.execute(statement)
                 self.db.execute(f"PRAGMA user_version = {target}")
+                self.db.execute("COMMIT")
+            except Exception:
+                if self.db.in_transaction:
+                    self.db.execute("ROLLBACK")
+                raise
+            finally:
+                self.db.isolation_level = ""
 
     def version(self):
         return self.db.execute("PRAGMA user_version").fetchone()[0]
@@ -218,7 +300,12 @@ class Store:
         }
 
     def import_payload(self, payload, catalog, personal):
-        """Merge an export into the current library. Existing data is never removed."""
+        """Merge an export into the current library. Existing data is never removed.
+
+        A series with the same title and format as one already here is treated as
+        the same series: the local copy is kept and the imported follows, owned
+        volumes and watched seasons are attached to it.
+        """
         if not isinstance(payload, dict) or payload.get("format") != EXPORT_FORMAT:
             raise ValueError("This file is not a ShelfCheck export.")
         if payload.get("format_version") != EXPORT_VERSION:
@@ -230,28 +317,32 @@ class Store:
         for key, record in series.items():
             if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", key):
                 raise ValueError("The export has an invalid series key.")
-            if not isinstance(record, dict) or not isinstance(record.get("title"), str):
-                raise ValueError("The export has an invalid series record.")
-            if record.get("kind") not in ("manga", "novel", "anime"):
-                raise ValueError("The export has an invalid series format.")
-            for field in ("books", "seasons"):
-                if not isinstance(record.get(field, []), list):
-                    raise ValueError("The export has an invalid series record.")
+            check_series(record)
         for field in ("following", "owned", "watched"):
-            if not isinstance(library.get(field, []), list):
+            values = library.get(field, [])
+            if not isinstance(values, list) or not all(isinstance(v, str) for v in values):
                 raise ValueError("The export has an invalid library list.")
+
+        alias = {}
+        for key, record in series.items():
+            if key in catalog:
+                continue
+            match = next((k for k, s in catalog.items() if same_series(s, record)), None)
+            if match:
+                alias[key] = match
         self.backup_database("pre-import")
-        new_keys = [key for key in series if key not in catalog]
+        new_keys = [k for k in series if k not in catalog and k not in alias]
         for key in new_keys:
             catalog[key] = series[key]
+        following = [alias.get(k, k) for k in library.get("following", [])]
+        watched = [remap_item(item, alias) for item in library.get("watched", [])]
         merged = dict(
-            following=list(
-                dict.fromkeys(personal["following"] + library.get("following", []))
-            ),
+            following=list(dict.fromkeys(personal["following"] + following)),
             owned=sorted(set(personal["owned"]) | set(library.get("owned", []))),
-            watched=sorted(set(personal["watched"]) | set(library.get("watched", []))),
+            watched=sorted(set(personal["watched"]) | set(watched)),
         )
         merged["following"] = [k for k in merged["following"] if k in catalog]
+        merged["watched"] = [i for i in merged["watched"] if i.rpartition("-")[0] in catalog]
         with self.db:
             for key in new_keys:
                 self._write_series(key, catalog[key])

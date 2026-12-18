@@ -1,5 +1,6 @@
 """ShelfCheck. One local library shared by all browsers on the LAN."""
 
+import atexit
 import copy
 import json
 import mimetypes
@@ -29,6 +30,7 @@ legacy_artwork = (
     json.loads(LEGACY_ARTWORK.read_text()) if LEGACY_ARTWORK.exists() else {}
 )
 STORE = Store(DATA, legacy_artwork)
+atexit.register(STORE.close)
 catalog = STORE.load_catalog()
 personal = STORE.load_personal()
 cache = {}

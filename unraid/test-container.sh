@@ -31,16 +31,18 @@ start() {
     exit 1
   }
 }
+seed='{"format":"shelfcheck","format_version":1,"series":{"smoke":{"title":"Smoke Test","kind":"manga","books":[],"seasons":[{"number":1,"image":"https://example.test/smoke.jpg","dub":null,"al":1}]}},"library":{"following":["smoke"],"owned":[],"watched":[]}}'
 start
 curl -fsS "$base/" | grep -q ShelfCheck
 for asset in app.js style.css icons.svg mark.svg geist.woff2; do
   curl -fsS "$base/$asset" >/dev/null
 done
-curl -fsS -H 'Content-Type: application/json' -d '{"id":"alya","number":1,"on":true}' "$base/api/watch" >/dev/null
+curl -fsS -H 'Content-Type: application/json' -d "$seed" "$base/api/import" >/dev/null
+curl -fsS -H 'Content-Type: application/json' -d '{"id":"smoke","number":1,"on":true}' "$base/api/watch" >/dev/null
 docker rm -f "$name"
 start
 curl -fsS "$base/api/library" | python3 -c '
 import json,sys
 records = json.load(sys.stdin)["library"]
-assert records == {"watched":["alya-1"], "following":[], "owned":[]}
+assert records == {"watched":["smoke-1"], "following":["smoke"], "owned":[]}
 '

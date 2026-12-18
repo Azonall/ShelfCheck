@@ -411,5 +411,84 @@ class StorageTests(unittest.TestCase):
         self.assertLessEqual(len(remaining), store.DAILY_KEEP)
 
 
+class ImportHardeningTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.dir = Path(temp.name)
+        self.database = Store(self.dir)
+        self.addCleanup(self.database.close)
+
+    def payload(self, series, library=None):
+        return {
+            "format": store.EXPORT_FORMAT,
+            "format_version": store.EXPORT_VERSION,
+            "series": series,
+            "library": library or dict(following=[], owned=[], watched=[]),
+        }
+
+    def test_rejects_series_the_interface_cannot_display(self):
+        good = fixture()["alya"]
+        broken = [
+            {**good, "books": [{**good["books"][0], "date": "not-a-date"}]},
+            {**good, "books": [{k: v for k, v in good["books"][0].items() if k != "source"}]},
+            {**good, "seasons": [{"image": "x.jpg"}]},
+            {**good, "seasons": [{**good["seasons"][0], "number": "1"}]},
+            {**good, "genres": "Comedy"},
+            {**good, "banner": 5},
+        ]
+        for record in broken:
+            with self.subTest(record=record):
+                catalog, personal = {}, dict(following=[], owned=[], watched=[])
+                with self.assertRaises(ValueError):
+                    self.database.import_payload(
+                        self.payload({"alya": record}), catalog, personal
+                    )
+                self.assertEqual(catalog, {})
+
+    def test_same_title_and_format_is_merged_not_duplicated(self):
+        local = fixture()
+        self.database.save_series("local-alya", local["alya"])
+        self.database.save_personal(dict(following=[], owned=[], watched=[]))
+        catalog = {"local-alya": local["alya"]}
+        personal = dict(following=[], owned=[], watched=[])
+        exported = {"other-key": copy.deepcopy(local["alya"])}
+        library = dict(following=["other-key"], owned=[], watched=["other-key-1"])
+        added = self.database.import_payload(
+            self.payload(exported, library), catalog, personal
+        )
+        self.assertEqual(added, 0)
+        self.assertEqual(list(catalog), ["local-alya"])
+        self.assertEqual(personal["following"], ["local-alya"])
+        self.assertEqual(personal["watched"], ["local-alya-1"])
+
+    def test_import_drops_references_to_unknown_series(self):
+        catalog, personal = {}, dict(following=[], owned=[], watched=[])
+        self.database.import_payload(
+            self.payload(
+                {},
+                dict(following=["ghost"], owned=[], watched=["ghost-1"]),
+            ),
+            catalog,
+            personal,
+        )
+        self.assertEqual(personal["following"], [])
+        self.assertEqual(personal["watched"], [])
+
+    def test_failed_migration_rolls_back_completely(self):
+        self.database.close()
+        broken = {**store.MIGRATIONS, 2: "CREATE TABLE extra (x TEXT); INSERT INTO missing VALUES (1);"}
+        with patch.multiple(store, MIGRATIONS=broken, LATEST=2):
+            with self.assertRaises(sqlite3.OperationalError):
+                Store(self.dir)
+        check = sqlite3.connect(self.dir / store.DB_NAME)
+        try:
+            self.assertEqual(check.execute("PRAGMA user_version").fetchone()[0], 1)
+            tables = {r[0] for r in check.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            self.assertNotIn("extra", tables)
+        finally:
+            check.close()
+
+
 if __name__ == "__main__":
     unittest.main()

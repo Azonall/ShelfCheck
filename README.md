@@ -65,7 +65,7 @@ Everything you add lives in one SQLite database, `shelfcheck.sqlite3`, inside th
 ### Export and import
 
 - **Settings → Export library (JSON backup)** downloads everything: series, follows, owned volumes and watched seasons.
-- **Settings → Import library from JSON** merges an export into your library. It adds missing series and combines your follows, owned volumes and watched seasons. It never removes anything. A copy of the database is saved before each import.
+- **Settings → Import library from JSON** merges an export into your library. It adds missing series and combines your follows, owned volumes and watched seasons. It never removes anything. A series with the same title and format as one you already have is treated as the same series: your copy is kept and the imported follows and watched seasons attach to it. A copy of the database is saved before each import.
 
 ### Restoring a backup
 
