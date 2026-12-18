@@ -69,7 +69,7 @@ function toast(msg) {
 }
 function header() {
   $('header').innerHTML =
-    `<a class="brand" href="#alya"><img src="/mark.svg" alt="">Shelf<span>Check</span></a>
+    `<a class="brand" href="#library"><img src="/mark.svg" alt="">Shelf<span>Check</span></a>
  <nav><a href="#library" class="${id !== 'feed' ? 'current' : ''}">${icon('library-big', 19)}My Library</a>
  <a href="#feed" class="${id === 'feed' ? 'current' : ''}">${icon('calendar-days', 18)}Release Feed</a></nav>
  <div class="right"><button class="search" data-act="search" aria-label="Search series">${icon('search')}<span>Search or add…</span><kbd>/</kbd></button>
@@ -209,6 +209,7 @@ function feed() {
         (b) => `<div class="release">${img(b.image)}
  <div><a href="#${b.key}">${esc(state.series[b.key].title)}</a><small>${kind(b)} Vol. ${b.n} · ${owned(b) ? 'Owned' : future(b) ? 'Upcoming' : 'Missing'}</small></div>
  <div class="releaseDate">${formatDate(b.date)}${link(b.source, pub(b))}</div>
+ ${future(b) ? '' : `<button class="secondary" data-act="feedOwn" data-id="${b.key}" data-isbn="${b.isbn}">${icon(owned(b) ? 'x' : 'check', 16)}<span>${owned(b) ? 'Mark missing' : 'Mark owned'}</span></button>`}
  <button class="secondary" data-act="detail" data-id="${b.key}" data-isbn="${b.isbn}">${icon('tag', 16)}<span>${future(b) ? 'Preorder' : 'Prices'}</span></button></div>`,
       )
       .join('') || '<p>No matching English print releases.</p>'
@@ -229,7 +230,7 @@ function arrows() {
 }
 function render(reset = false) {
   const positions = Object.fromEntries($$('.strip').map((el) => [el.dataset.key, el.scrollLeft]))
-  id = location.hash.slice(1) || 'alya'
+  id = location.hash.slice(1) || 'library'
   if (!['feed', 'library'].includes(id) && !Object.hasOwn(state.series, id)) id = 'library'
   s = state.series[id]
   header()
@@ -685,6 +686,12 @@ document.onclick = async (e) => {
         return add($('#query').value.trim())
       case 'detail':
         return await detail(el.dataset.id || id, isbn)
+      case 'feedOwn': {
+        const on = !state.library.owned.includes(isbn)
+        state.library = await api('own', { id: el.dataset.id, items: [isbn], on })
+        render()
+        return toast(on ? 'Marked as owned' : 'Marked as missing')
+      }
       case 'follow': {
         const on = !state.library.following.includes(id)
         return await update(
