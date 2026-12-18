@@ -1,0 +1,52 @@
+name: Build and publish ShelfCheck
+on:
+  push:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - .github/workflows/container.yml
+      - '*.py'
+      - '*.json'
+      - requirements.txt
+      - web/**
+      - unraid/my-ShelfCheck.xml
+      - unraid/test-container.sh
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: shelfcheck-container
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      IMAGE: ghcr.io/azonall/shelfcheck
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build Linux AMD64 image
+        run: docker build --pull --build-arg REVISION="$GITHUB_SHA" -t "$IMAGE:sha-$GITHUB_SHA" .
+      - name: Test application, Unraid template and persistence
+        run: bash unraid/test-container.sh "$IMAGE:sha-$GITHUB_SHA"
+      - name: Publish tested image and verify registry digest
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          docker push "$IMAGE:sha-$GITHUB_SHA"
+          docker tag "$IMAGE:sha-$GITHUB_SHA" "$IMAGE:latest"
+          docker push "$IMAGE:latest"
+          docker pull "$IMAGE:latest"
+          test "$(docker inspect --format '{{.Id}}' "$IMAGE:latest")" = "$(docker inspect --format '{{.Id}}' "$IMAGE:sha-$GITHUB_SHA")"
+          docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:latest" >> "$GITHUB_STEP_SUMMARY"

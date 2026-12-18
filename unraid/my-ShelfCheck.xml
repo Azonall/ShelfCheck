@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Container version="2">
+  <Name>ShelfCheck</Name>
+  <Repository>ghcr.io/azonall/shelfcheck:latest</Repository>
+  <Registry>https://github.com/Azonall/ShelfCheck/pkgs/container/shelfcheck</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/Azonall/ShelfCheck/issues</Support>
+  <Project>https://github.com/Azonall/ShelfCheck</Project>
+  <Overview>Track English manga, light novels and anime. Check UK print releases and prices. No login. Use only on your trusted LAN.</Overview>
+  <Category>MediaApp:Books</Category>
+  <WebUI>http://[IP]:[PORT:8092]/</WebUI>
+  <TemplateURL/>
+  <Icon/>
+  <ExtraParams>--read-only --cap-drop=ALL --security-opt=no-new-privileges:true</ExtraParams>
+  <PostArgs/>
+  <Config Name="Web UI" Target="8092" Default="8092" Mode="tcp" Description="ShelfCheck web interface. Change the host port if already in use." Type="Port" Display="always" Required="true" Mask="false">8092</Config>
+  <Config Name="Library data" Target="/data" Default="/mnt/user/appdata/shelfcheck/data" Mode="rw" Description="Persistent library and catalogue. Must be writable by UID 99 and GID 100." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/shelfcheck/data</Config>
+</Container>
