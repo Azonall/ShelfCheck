@@ -34,7 +34,13 @@ Anime dub status and season assignments are curated snapshots. "Unknown" means t
 
 Install and update ShelfCheck from the built-in Docker manager. The [Unraid guide](unraid/README.md) has the command to add the **ShelfCheck** template and steps for moving an existing library. No plugins are required.
 
-Each change merged to `main` is tested and published as `ghcr.io/azonall/shelfcheck:latest`. Unraid applies the update when you choose. The template keeps your library in `/mnt/user/appdata/shelfcheck/data` across container updates.
+Every image is tested before it is published to `ghcr.io/azonall/shelfcheck`, with these tags:
+
+- `latest`: the current release, built from `main`.
+- `develop`: the next release in progress, built from `develop`.
+- `X.Y.Z`: a fixed release, built from a `vX.Y.Z` tag. Use it to pin a version.
+
+Unraid applies an update when you choose it. Use the `develop` tag only for testing, since it may change without notice. The template keeps your library in `/mnt/user/appdata/shelfcheck/data` across container updates.
 
 ### From source (macOS or Linux)
 
@@ -49,16 +55,23 @@ Open <http://127.0.0.1:8092/>. On macOS you can also double-click **Start ShelfC
 
 ## Your data
 
-Your library lives in the `data/` folder:
+Everything you add lives in one SQLite database, `shelfcheck.sqlite3`, inside the data folder (`/data` in Docker, `data/` when run from source). The app never writes personal data anywhere else.
 
-- `data/library.json`: followed series, owned volumes and watched seasons.
-- `data/catalogue.json`: release updates and series you have added.
+- **Fresh installs start empty.** The app ships no series, no catalogue and no personal data.
+- **Updates keep your data.** The data folder is separate from the app, so replacing the app never touches it. When a new version changes the database schema, the app first saves a copy of the database to `backups/`, then migrates.
+- **Existing libraries migrate automatically.** If the folder has the old `library.json` and `catalogue.json`, the first start copies both to `backups/pre-import-…/`, imports them into the database, and leaves the originals in place.
+- **Backups:** a copy of the database is saved once a day to `backups/daily-…sqlite3`. The last 14 are kept.
 
-Writes replace each file atomically. Run only one instance per data folder.
+### Export and import
 
-To back up, stop the app and copy the whole `data/` folder. To restore, stop the app, replace `data/` with your copy and start again. A JSON export is a readable snapshot, but it isn't a full restore.
+- **Settings → Export library (JSON backup)** downloads everything: series, follows, owned volumes and watched seasons.
+- **Settings → Import library from JSON** merges an export into your library. It adds missing series and combines your follows, owned volumes and watched seasons. It never removes anything. A series with the same title and format as one you already have is treated as the same series: your copy is kept and the imported follows and watched seasons attach to it. A copy of the database is saved before each import.
 
-Git ignores `data/`, downloaded artwork and installed dependencies, so your library is never committed.
+### Restoring a backup
+
+Stop the app, then replace `shelfcheck.sqlite3` in the data folder with a copy from `backups/`. Delete any `shelfcheck.sqlite3-wal` and `shelfcheck.sqlite3-shm` files next to it first. Start the app again.
+
+Run only one instance per data folder. Git and Docker builds exclude the data folder, databases and backups.
 
 ## What it connects to
 
@@ -73,13 +86,13 @@ The app doesn't log in to any service and doesn't buy anything. Stock, postage a
 
 ## Catalogue and data sources
 
-The built-in starter catalogue has nine series and 232 numbered English print editions. Only editions that the supported UK catalogues can verify are included.
+Series are added by searching or by importing a backup. Only numbered English print editions that the supported UK catalogues can verify are listed.
 
 - **Publishers:** [Hachette UK](https://www.hachette.co.uk/) provides UK publisher data. [VIZ](https://www.viz.com/read/manga/one-piece/all) and [SciFier](https://scifier.com/) help find ISBNs. UK print format, imprint and date are checked against [The Portobello Bookshop](https://www.theportobellobookshop.com/).
 - **Shops:** [SciFier](https://scifier.com/) and [Rarewaves](https://www.rarewaves.com/) are used for prices. Delivery thresholds come from their published policies.
 - **Series metadata and artwork:** [AniList](https://anilist.co/), [MyAnimeList](https://myanimelist.net/), [Roshidere](https://roshidere.com/) and publisher covers. One Piece season artwork comes from Wikipedia.
 
-Artwork belongs to its creators. Use this collection privately. [`artwork.json`](artwork.json) lists the asset URLs.
+Artwork belongs to its creators. Use this collection privately. [`legacy/artwork.json`](legacy/artwork.json) maps the artwork references in libraries from before the SQLite release. It is used only for that one-time import.
 
 ## Limitations
 
@@ -87,7 +100,7 @@ Artwork belongs to its creators. Use this collection privately. [`artwork.json`]
 - Special editions, reprints, non-numbered titles and series with several publishers may need checking against the linked source.
 - Upcoming dates can move. A new volume appears after its UK listing is detected.
 - Anime dub and episode tracking are not automatic.
-- Price and release coverage depends on outside sites. Site changes, regional limits or rate limits can reduce it. The starter catalogue and your local marks still work offline.
+- Price and release coverage depends on outside sites. Site changes, regional limits or rate limits can reduce it. Your local library still works offline.
 
 ## Development
 
@@ -99,10 +112,11 @@ python3 -B -m unittest -v
 
 The project layout:
 
-- `app.py`: HTTP server, API and data storage.
+- `app.py`: HTTP server and API.
 - `sources.py`: release, search and price lookups.
 - `web/`: the single-page interface (HTML, CSS, JavaScript) and icons. Font and icon licences are included.
-- `catalogue.json` and `artwork.json`: the starter catalogue and its asset URLs.
+- `store.py`: the SQLite database, migrations, backups, import and export.
+- `legacy/artwork.json`: artwork references used only to convert libraries from before the SQLite release.
 - `unraid/`: the Unraid template and its install guide.
 - `test_app.py` and `unraid/test-container.sh`: tests run in CI before each image is published.
 - `Dockerfile` and `.github/workflows/container.yml`: build and publish the container image.

@@ -17,5 +17,5 @@
   <ExtraParams>--read-only --cap-drop=ALL --security-opt=no-new-privileges:true</ExtraParams>
   <PostArgs/>
   <Config Name="Web UI" Target="8092" Default="8092" Mode="tcp" Description="ShelfCheck web interface. Change the host port if already in use." Type="Port" Display="always" Required="true" Mask="false">8092</Config>
-  <Config Name="Library data" Target="/data" Default="/mnt/user/appdata/shelfcheck/data" Mode="rw" Description="Persistent library and catalogue. Must be writable by UID 99 and GID 100." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/shelfcheck/data</Config>
+  <Config Name="Library data" Target="/data" Default="/mnt/user/appdata/shelfcheck/data" Mode="rw" Description="Persistent library database, backups and imports. Must be writable by UID 99 and GID 100." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/shelfcheck/data</Config>
 </Container>

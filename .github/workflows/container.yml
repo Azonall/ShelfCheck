@@ -1,13 +1,14 @@
 name: Build and publish ShelfCheck
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
+    tags: ['v*.*.*']
     paths:
       - Dockerfile
       - .dockerignore
       - .github/workflows/container.yml
       - '*.py'
-      - '*.json'
+      - legacy/**
       - requirements.txt
       - web/**
       - unraid/my-ShelfCheck.xml
@@ -24,7 +25,7 @@ concurrency:
 
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -44,9 +45,18 @@ jobs:
           set -euo pipefail
           printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           trap 'docker logout ghcr.io >/dev/null' EXIT
+          # main -> latest, develop -> develop, vX.Y.Z tag -> X.Y.Z. Every build also gets its sha tag.
+          tags=("$IMAGE:sha-$GITHUB_SHA")
+          case "$GITHUB_REF" in
+            refs/heads/main) tags+=("$IMAGE:latest") ;;
+            refs/heads/develop) tags+=("$IMAGE:develop") ;;
+            refs/tags/v*) tags+=("$IMAGE:${GITHUB_REF_NAME#v}") ;;
+          esac
           docker push "$IMAGE:sha-$GITHUB_SHA"
-          docker tag "$IMAGE:sha-$GITHUB_SHA" "$IMAGE:latest"
-          docker push "$IMAGE:latest"
-          docker pull "$IMAGE:latest"
-          test "$(docker inspect --format '{{.Id}}' "$IMAGE:latest")" = "$(docker inspect --format '{{.Id}}' "$IMAGE:sha-$GITHUB_SHA")"
-          docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:latest" >> "$GITHUB_STEP_SUMMARY"
+          for tag in "${tags[@]:1}"; do
+            docker tag "$IMAGE:sha-$GITHUB_SHA" "$tag"
+            docker push "$tag"
+            docker pull "$tag"
+            test "$(docker inspect --format '{{.Id}}' "$tag")" = "$(docker inspect --format '{{.Id}}' "$IMAGE:sha-$GITHUB_SHA")"
+            docker inspect --format '{{index .RepoDigests 0}}' "$tag" >> "$GITHUB_STEP_SUMMARY"
+          done

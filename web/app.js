@@ -664,7 +664,7 @@ document.onclick = async (e) => {
       case 'settings':
         return dialog(
           'Settings',
-          `<p>One shared library · No login</p><h3>UK release checks</h3><p>Followed series are checked daily. Only English print editions appear in the feed.</p><div class="menu"><button data-act="refresh">${icon('refresh-cw')}Check releases now</button><a download="shelfcheck.json" href="/api/library">${icon('download')}Export library as JSON</a><button data-act="add">${icon('plus')}Add a series</button></div>`,
+          `<p>One shared library · No login</p><h3>UK release checks</h3><p>Followed series are checked daily. Only English print editions appear in the feed.</p><div class="menu"><button data-act="refresh">${icon('refresh-cw')}Check releases now</button><a download href="/api/export">${icon('download')}Export library (JSON backup)</a><button data-act="importPick">${icon('arrow-down')}Import library from JSON</button><input type="file" id="importFile" accept="application/json,.json" hidden><button data-act="add">${icon('plus')}Add a series</button></div><p>Importing adds series and merges your follows, owned volumes and watched seasons. It never removes existing data.</p>`,
         )
       case 'prev':
       case 'next': {
@@ -672,6 +672,8 @@ document.onclick = async (e) => {
         strip.scrollBy({ left: strip.clientWidth * (act === 'prev' ? -1 : 1), behavior: 'smooth' })
         return
       }
+      case 'importPick':
+        return $('#importFile').click()
       case 'refresh':
         return await refresh()
       case 'box':
@@ -717,6 +719,22 @@ document.onclick = async (e) => {
     toast(err.message)
   }
 }
+document.addEventListener('change', async (e) => {
+  if (e.target.id !== 'importFile') return
+  const file = e.target.files[0]
+  e.target.value = ''
+  if (!file) return
+  try {
+    if (file.size > 20_000_000) throw Error('That file is too large.')
+    const result = await api('import', JSON.parse(await file.text()))
+    modal.close()
+    state.library = result.library
+    toast(`Imported ${result.added} new series`)
+    load(true)
+  } catch (err) {
+    toast('Could not import. ' + err.message)
+  }
+})
 document.onkeydown = (e) => {
   if (e.key === '/' && !modal.open) {
     e.preventDefault()

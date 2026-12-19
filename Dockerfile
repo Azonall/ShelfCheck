@@ -8,7 +8,8 @@ COPY requirements.txt ./
 RUN python -m pip install --disable-pip-version-check --no-cache-dir -r requirements.txt \
     && install -d -o 99 -g 100 -m 0775 /data
 
-COPY app.py sources.py artwork.json catalogue.json ./
+COPY app.py sources.py store.py ./
+COPY legacy/ ./legacy/
 COPY web/ ./web/
 COPY unraid/my-ShelfCheck.xml ./unraid/
 

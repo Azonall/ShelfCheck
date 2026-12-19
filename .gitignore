@@ -1,8 +1,13 @@
-# Local library, exports and credentials
+# Personal data: libraries, databases, backups and exports (never commit)
 /data/
+/backups/
 library.json
+catalogue.json
 shelfcheck*.json
 *.sqlite*
+*.sqlite3
+*-wal
+*-shm
 *.db
 *.log
 .env
