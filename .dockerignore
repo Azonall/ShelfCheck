@@ -1,6 +1,7 @@
 **
 !VERSION
 !app.py
+!providers.py
 !sources.py
 !store.py
 !requirements.txt

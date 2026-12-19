@@ -1453,3 +1453,19 @@ button.status:hover { text-decoration: underline; }
 }
 .unverified .placeholder { color: var(--muted); }
 .searchNote button { color: var(--lav); text-decoration: underline; }
+
+dialog:has(#profile) { width: min(620px, 94vw); max-height: 92dvh; }
+#profile .rowhead { margin: 18px 0 10px; }
+#profile .rowhead h3 { margin: 0; }
+#profile a, #selectAll { color: var(--lav); }
+.formatChoices { display: flex; gap: 10px; flex-wrap: wrap; }
+#profile label { display: flex; gap: 9px; align-items: center; margin: 0; color: inherit; }
+.formatChoices label { padding: 10px; background: var(--edge); border-radius: 9px; }
+#profile input[type=checkbox] { accent-color: var(--lav); width: 17px; height: 17px; margin: 0; }
+#profile section { padding: 13px 0; border-bottom: 1px solid var(--edge); }
+#profile section:has(input[name=source]:disabled) { opacity: .55; }
+#profile small { display: block; margin: 5px 0 0 26px; }
+#profile .credential { margin: 10px 0 0 26px; }
+#profile .credential label:has(input[type=password]) { display: grid; }
+#profile .credential a { display: inline-block; margin: 8px 0; }
+#profile .primary { margin-top: 14px; width: 100%; }

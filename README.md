@@ -18,6 +18,15 @@ It is built for one household on a trusted network. There are no accounts. Every
 - **Price comparison:** the tag icon checks a single copy's UK price across shops, with delivery where it can be confirmed.
 - **Export:** **Settings → Export library as JSON** downloads a snapshot of your library.
 
+## Household profile
+
+On first use choose Light Novels, Manga, Anime or any combination. **Settings → Household profile & sources** changes the shared choices. Per-device switches can hide more formats. Existing records remain in the library.
+
+- Kitsu supports title search and episode summaries. AniList and MyAnimeList supply anime metadata. Jikan supplements episode titles when a MyAnimeList ID is available.
+- UK print catalogues verify candidate ISBNs, formats and dates. Open Library can find older editions. Google Books uses a Google Cloud API key with the Books API enabled. ISBNdb requires a subscription key. These additional catalogues supply candidates for verification. UK price comparison can be switched off separately.
+- Public sources have request limits. Account quotas depend on the provider. Restrict a Google key to the Books API. Enter keys over HTTPS or on loopback. A saved key indicates local storage only.
+- The server stores the profile and keys as plaintext in the owner-only file `providers.json` inside the data directory. Protect that directory and any full backups. Library JSON exports exclude this file. Anyone with access to the shared app can change preferences, replace keys and use their quota. Remove a key in its source row and save to delete it.
+
 ## Using the app
 
 In **Settings → Show formats on this device**, switch Light Novels, Manga and Anime on or off. Each browser remembers its preferences. Hiding a format preserves your library records. Expand **Show**, **Specials**, **Films** or **Spin-offs** under Anime to browse available entries.
@@ -61,7 +70,7 @@ Open <http://127.0.0.1:8092/>. On macOS you can also double-click **Start ShelfC
 
 ## Your data
 
-Everything you add lives in one SQLite database, `shelfcheck.sqlite3`, inside the data folder (`/data` in Docker, `data/` when run from source). The app never writes personal data anywhere else.
+Your collection lives in one SQLite database, `shelfcheck.sqlite3`, inside the data folder (`/data` in Docker, `data/` when run from source). Household source settings are stored separately as described above.
 
 - **Fresh installs start empty.** The app ships no series, no catalogue and no personal data.
 - **Updates keep your data.** The data folder is separate from the app, so replacing the app never touches it. When a new version changes the database schema, the app first saves a copy of the database to `backups/`, then migrates.
