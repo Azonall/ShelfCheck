@@ -275,10 +275,34 @@ class Store:
         self.db.executemany(
             "INSERT INTO owned (isbn) VALUES (?)", [(i,) for i in personal["owned"]]
         )
+        self.db.execute("DELETE FROM settings WHERE key IN (SELECT 'alert:' || isbn FROM owned)")
         self.db.execute("DELETE FROM watched")
         self.db.executemany(
             "INSERT INTO watched (item) VALUES (?)", [(i,) for i in personal["watched"]]
         )
+
+    def alerts(self):
+        return [row[0] for row in self.db.execute(
+            "SELECT substr(key, 7) FROM settings WHERE key LIKE 'alert:%'"
+        )]
+
+    def set_alert(self, isbn, on):
+        with self.db:
+            if on:
+                self.db.execute("INSERT OR IGNORE INTO settings VALUES (?, '1')", ("alert:" + isbn,))
+            else:
+                self.db.execute("DELETE FROM settings WHERE key = ?", ("alert:" + isbn,))
+
+    def reports(self):
+        return {key[6:]: json.loads(value) for key, value in self.db.execute(
+            "SELECT key, value FROM settings WHERE key LIKE 'check:%'"
+        )}
+
+    def save_check(self, key, series, target, report):
+        with self.db:
+            self._write_series(key, series)
+            self.db.execute("INSERT OR REPLACE INTO settings VALUES (?, ?)",
+                            ("check:" + target, json.dumps(report)))
 
     def save_series(self, key, series):
         with self.db:

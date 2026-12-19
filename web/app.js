@@ -67,11 +67,149 @@ function toast(msg) {
   clearTimeout(toastTimer)
   toastTimer = setTimeout(() => $('#toast').classList.remove('show'), 2600)
 }
+let shopping = {alerts: [], prices: {}, tag: ''}
+let dealFilter = 'All'
+let scanning = false
+
+function checkMenu(key, target = 'series') {
+  const report = state.reports[key + ':' + target]
+  const lines = report ? [...report.changes, ...report.issues] : []
+  return `<div class="checkMenu">
+    <button class="secondary" data-act="force" data-id="${esc(key)}" data-target="${esc(target)}">${icon('refresh-cw', 16)}Force recheck</button>
+    <div role="status">${report ? `<small>Checked ${stamp(report.at)}</small>
+      <p>${report.changes.length ? 'Updated' : 'No changes'}${report.issues.length ? ' · Some checks incomplete' : ''}</p>
+      ${lines.map(line => `<small>${esc(line)}</small>`).join('')}` : '<small>No manual check yet</small>'}</div></div>`
+}
+
+async function forceCheck(button) {
+  const {id: key, target} = button.dataset
+  const payload = {id: key}
+  if (target.startsWith('book-')) payload.isbn = target.slice(5)
+  if (target.startsWith('gap-')) {
+    const [, kind, n] = target.split('-')
+    payload.gap = [kind, Number(n)]
+  }
+  if (target.startsWith('anime-')) payload.number = Number(target.slice(6))
+  const status = button.nextElementSibling
+  button.disabled = true
+  status.textContent = 'Checking sources…'
+  try {
+    const report = await api('recheck', payload)
+    state.reports[key + ':' + target] = report
+    await load(false, true)
+    if (!button.isConnected || !modal.open) return
+    button.parentElement.outerHTML = checkMenu(key, target)
+    if (payload.isbn) detail(key, payload.isbn, true)
+    else if (payload.number !== undefined && id === key) seasonDetail(payload.number, true)
+  } catch (error) {
+    status.textContent = error.message
+    button.disabled = false
+  }
+}
+
+function freshPrice(isbn) {
+  const result = shopping.prices[isbn]
+  return result && Date.now() / 1000 - result.at < 900 ? result : null
+}
+
+function amazonButton(isbn) {
+  const offer = freshPrice(isbn)?.amazon
+  const tag = shopping.tag ? '&tag=' + encodeURIComponent(shopping.tag) : ''
+  const url = offer?.url || 'https://www.amazon.co.uk/s?k=' + encodeURIComponent(isbn) + tag
+  return `<a class="secondary" href="${esc(url)}" target="_blank" rel="noopener noreferrer sponsored">${offer ? 'Amazon UK · ' + money(offer.price) : 'Search Amazon UK'} ${icon('arrow-up-right', 14)}</a>`
+}
+
+function disclosure() {
+  return shopping.tag ? '<p class="disclosure">As an Amazon Associate I earn from qualifying purchases. Qualifying purchases may earn me a commission and help fund new features.</p>' : ''
+}
+
+function missingBooks() {
+  const seen = new Set()
+  const books = []
+  for (const [key, series] of Object.entries(state.series)) {
+    for (const book of visibleSeries(series).books) {
+      if (owned(book) || seen.has(book.isbn)) continue
+      seen.add(book.isbn)
+      books.push({...book, key})
+    }
+  }
+  return books
+}
+
+function dealList(book) {
+  const result = freshPrice(book.isbn)
+  const offers = [...(result?.discounts || [])]
+  if (result?.amazon?.before) offers.push({shop:'Amazon UK', ...result.amazon})
+  return offers
+}
+
+function dealsPage() {
+  const books = missingBooks()
+  const shops = state.profile.providers.includes('shops')
+  const groups = new Map()
+  for (const book of books) {
+    const deals = dealList(book)
+    if (dealFilter === 'Released' && future(book)) continue
+    if (dealFilter === 'Preorder' && !future(book)) continue
+    if (dealFilter === 'On deal' && !deals.length) continue
+    const {isbn, key} = book
+    const alert = shopping.alerts.includes(isbn)
+    const result = freshPrice(isbn)
+    const rows = result?.rows.filter(row => !row[4]) || []
+    const prices = deals.map(d => `<strong>${esc(d.shop)} · ${money(d.price)} <s>${money(d.before)}</s>${d.rrp ? ' RRP' : ''}</strong>`)
+    const price = prices.join(' ') || (rows.length ? 'From ' + money(Math.min(...rows.map(row => row[2]))) : '')
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(`<article class="missingBook">
+      <button data-act="detail" data-id="${esc(key)}" data-isbn="${isbn}" aria-label="Open ${kind(book)} volume ${esc(book.n)}">${img(book.image)}</button>
+      <div><b>${kind(book)} · Vol. ${esc(book.n)}</b>
+        <small>${future(book) ? 'Preorder' : 'Released'} · ${formatDate(book.date)} · ${isbn}</small>
+        <div class="dealPrice">${price}</div><small>${result ? 'Price checked ' + stamp(result.at) : 'No recent verified price'}</small>
+      </div>
+      <div class="dealActions">${amazonButton(isbn)}
+        <button data-act="alert" ${!shops && !alert ? 'disabled' : ''} data-id="${esc(key)}" data-isbn="${isbn}" aria-pressed="${alert}">${alert ? 'Stop price alerts' : 'Alert me on deals'}</button>
+      </div></article>`)
+  }
+  return `<div class="body subpage deals"><h1>Missing Books &amp; Deals</h1>
+    <p>${shops ? 'UK print prices before delivery. Opt in per book for in-app UK shop deal alerts.' : 'Enable UK price comparison in your household profile to check deals.'}</p>${disclosure()}
+    ${books.some(b => shopping.alerts.includes(b.isbn) && freshPrice(b.isbn)?.discounts?.length)
+      ? '<p role="status" class="dealPrice"><strong>Price alert · A book you track is on deal.</strong></p>' : ''}
+    <div class="toolbar"><div class="tabs">${['All', 'Released', 'Preorder', 'On deal'].map(label =>
+      `<button data-act="dealFilter" data-filter="${label}" class="${dealFilter === label ? 'active' : ''}">${label}</button>`).join('')}</div>
+      <button class="secondary" data-act="scan" ${scanning || !books.length || !shops ? 'disabled' : ''}>${scanning ? 'Checking prices…' : 'Check missing prices'}</button></div>
+    ${[...groups].map(([key, rows]) => `<h2><a href="#${esc(key)}">${esc(state.series[key].title)}</a></h2>${rows.join('')}`).join('') ||
+      '<p>' + (dealFilter === 'On deal' ? 'No verified deals yet.' : 'No missing books in this view.') + '</p>'}</div>`
+}
+
+async function scanPrices() {
+  scanning = true
+  render()
+  let failed = 0
+  try {
+    for (const book of missingBooks()) {
+      if (id !== 'deals') break
+      if (owned(book) || freshPrice(book.isbn)) continue
+      try {
+        const result = await api('prices', {id:book.key, isbn:book.isbn})
+        if (result.rows.length || result.amazon) shopping.prices[book.isbn] = result
+        else failed++
+      } catch { failed++ }
+      if (id === 'deals') render()
+    }
+  } finally {
+    scanning = false
+    if (id === 'deals') {
+      render()
+      if (failed) toast(`No verified price for ${failed} book(s).`)
+    }
+  }
+}
+
 function header() {
   $('header').innerHTML =
     `<a class="brand" href="#library"><img src="/mark.svg" alt="">Shelf<span>Check</span></a>
- <nav><a href="#library" class="${id !== 'feed' ? 'current' : ''}">${icon('library-big', 19)}My Library</a>
- <a href="#feed" class="${id === 'feed' ? 'current' : ''}">${icon('calendar-days', 18)}Release Feed</a></nav>
+ <nav><a href="#library" class="${!['feed','deals'].includes(id) ? 'current' : ''}">${icon('library-big', 19)}My Library</a>
+ <a href="#feed" class="${id === 'feed' ? 'current' : ''}">${icon('calendar-days', 18)}Release Feed</a>
+ <a href="#deals" class="${id === 'deals' ? 'current' : ''}" aria-label="Missing Books &amp; Deals">${icon('tag', 18)}Deals${shopping.alerts.some(code => !state.library.owned.includes(code) && freshPrice(code)?.discounts?.length) ? ' ●' : ''}</a></nav>
  <div class="right"><button class="search" data-act="search" aria-label="Search series">${icon('search')}<span>Search or add…</span><kbd>/</kbd></button>
  ${btn('settings', 'settings', 'Settings')}</div>`
 }
@@ -172,7 +310,7 @@ function shelf(k) {
     : ''
   const cards = show.map((book, index) => book.isbn ? cover(book, false, index >= 8) :
     `<article class="volume unverified">
-      <div class="poster"><span class="placeholder">${icon('book-open', 28)}Vol. ${book.n}</span></div>
+      <button class="poster" data-act="gapMenu" data-kind="${k}" data-n="${book.n}"><span class="placeholder">${icon('book-open', 28)}Vol. ${book.n}</span></button>
       <div class="caption"><strong>Vol. ${book.n}</strong></div>
       <small>Edition unverified</small>
     </article>`)
@@ -204,7 +342,9 @@ function background(endpoint, payload, target, paint) {
   const identity = endpoint === 'episodes'
     ? [s.title, s.seasons.find(v => v.number === payload.number)?.al]
     : []
-  const key = JSON.stringify([endpoint, payload, identity, state.profile.revision])
+  const checkTarget = endpoint === 'episodes' ? 'anime-' + payload.number : 'book-' + payload.isbn
+  const checked = state.reports[payload.id + ':' + checkTarget]?.at
+  const key = JSON.stringify([endpoint, payload, identity, state.profile.revision, checked])
   let saved
   try {
     saved = JSON.parse(localStorage.getItem(key))
@@ -227,20 +367,20 @@ function background(endpoint, payload, target, paint) {
     if (!Object.keys(data).length || (saved && (data.rows?.length === 0 || data.synopsis === ''))) return
     paint(data)
     try {
-      localStorage.setItem(key, JSON.stringify({data, time: Date.now()}))
+      if (endpoint !== 'prices') localStorage.setItem(key, JSON.stringify({data, time: Date.now()}))
     } catch {}
   }).catch(() => {
     if (!saved && endpoint === 'prices') target.textContent = 'Shop prices unavailable.'
   })
 }
 
-function seasonDetail(number) {
+function seasonDetail(number, checked = false) {
   const start = performance.now()
   const description = s.description
   const season = s.seasons.find(v => v.number === number)
   dialog(esc(season.title || s.title + ' · Season ' + number),
     `<div class="feature"><div class="poster">${img(season.image,'',false)}</div><div class="summary"></div></div>
-     <div class="cast"></div><div class="episodes"></div>`)
+     ${checkMenu(id, 'anime-' + number)}<div class="cast"></div><div class="episodes"></div>`)
   const summary = $('.summary'), list = $('.episodes'), cast = $('.cast')
   function paint(data) {
     const item = {...season, ...data}
@@ -263,7 +403,7 @@ function seasonDetail(number) {
   }
   paint({})
   performance.measure('Season detail', {start})
-  background('episodes', {id, number}, summary, paint)
+  if (!checked && Date.now() / 1000 - (state.reports[id + ':anime-' + number]?.at || 0) > 900) background('episodes', {id, number}, summary, paint)
 }
 
 function printCheck() {
@@ -346,7 +486,7 @@ function arrows() {
     right.disabled = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2
   })
 }
-function render(reset = false) {
+function render(reset = false, skipMetadata = false) {
   const start = performance.now()
   const sameSeries = id === location.hash.slice(1)
   const expanded = sameSeries ? $$('.animeGroups details[open]').map(el => el.dataset.group) : []
@@ -354,11 +494,11 @@ function render(reset = false) {
     el.dataset.key, { left: el.scrollLeft, first: el.querySelector('.poster')?.dataset.isbn },
   ]))
   id = location.hash.slice(1) || 'library'
-  if (!['feed', 'library'].includes(id) && !Object.hasOwn(state.series, id)) id = 'library'
+  if (!['feed', 'library', 'deals'].includes(id) && !Object.hasOwn(state.series, id)) id = 'library'
   s = state.series[id] && visibleSeries(state.series[id])
   header()
-  document.title = (s?.title || (id === 'feed' ? 'Release Feed' : 'My Library')) + ' · ShelfCheck'
-  main.innerHTML = s ? seriesPage() : id === 'feed' ? feed() : library()
+  document.title = (s?.title || (id === 'feed' ? 'Release Feed' : id === 'deals' ? 'Missing Books & Deals' : 'My Library')) + ' · ShelfCheck'
+  main.innerHTML = s ? seriesPage() : id === 'feed' ? feed() : id === 'deals' ? dealsPage() : library()
   $$('.strip').forEach((el) => {
     const previous = positions.get(el.dataset.key)
     if (!reset && sameSeries && previous && previous.first === el.querySelector('.poster')?.dataset.isbn) {
@@ -374,7 +514,7 @@ function render(reset = false) {
   if (s) {
     performance.measure('Series page', {start})
     const key = id
-    if (state.profile.providers.includes('anilist') && !requests.has(key) && Date.now() / 1000 - (s.metadataAt || 0) > 86400) {
+    if (!skipMetadata && state.profile.providers.includes('anilist') && !requests.has(key) && Date.now() / 1000 - (s.metadataAt || 0) > 86400) {
       requests.set(key, api('franchise', {id}).then(result => {
         if (id !== key) return
         if (result.pending) {
@@ -391,9 +531,11 @@ function render(reset = false) {
     pollTimer = setTimeout(() => load(), 2000)
 }
 let offeredSetup = false
-async function load(reset = false) {
+async function load(reset = false, skipMetadata = false) {
   try {
-    state = await api('library')
+    const [libraryData, shopData] = await Promise.all([api('library'), api('shopping')])
+    state = libraryData
+    shopping = shopData
     for (const key of formats) {
       if (!state.profile.formats.includes(key)) enabled.delete(key)
       else {
@@ -402,7 +544,7 @@ async function load(reset = false) {
         } catch {}
       }
     }
-    render(reset)
+    render(reset, skipMetadata)
     if (!offeredSetup && !state.profile.revision && !modal.open) {
       offeredSetup = true
       editProfile()
@@ -428,6 +570,18 @@ document.addEventListener(
   true,
 )
 route()
+setInterval(async () => {
+  if (document.hidden || !state || modal.open || scanning) return
+  try {
+    shopping = await api('shopping')
+    if (id === 'deals') {
+      state = await api('library')
+      if (id === 'deals') render()
+    } else header()
+  } catch {
+    if (id === 'deals') render()
+  }
+}, 60000)
 function dialog(title, content) {
   modal.innerHTML = `<div class="rowhead"><h2 id="dialog-title">${title}</h2>${btn('close', 'x', 'Close')}</div>${content}<p role="alert"></p>`
   if (!modal.open) modal.showModal()
@@ -753,7 +907,7 @@ function season() {
   })
 }
 const money = (n) => '£' + (n / 100).toFixed(2)
-function detail(key, isbn) {
+function detail(key, isbn, checked = false) {
   const start = performance.now()
   const a = state.series[key],
     b = a.books.find((v) => v.isbn === isbn)
@@ -762,21 +916,26 @@ function detail(key, isbn) {
     `<div class="feature"><div class="poster">${img(b.image,'',false)}</div><div>
     <small>UK English print · ${formatDate(b.date)}</small><p id="synopsis">${esc(b.synopsis || 'Synopsis unavailable.')}</p>
     <p>ISBN ${isbn}</p>${link(b.source, pub(b))}</div></div><h3>Compare UK prices</h3>
- <div id="quotes"><p>Checking UK shops…</p></div>
- <div class="extra">Check ISBN at ${link('https://www.waterstones.com/book/' + isbn, 'Waterstones')} ${link('https://www.amazon.co.uk/s?k=' + isbn, 'Amazon UK')}</div>`,
+ ${checkMenu(key, 'book-' + isbn)}<div id="quotes"><p>Checking UK shops…</p></div>
+ <div class="extra">Check ISBN at ${link('https://www.waterstones.com/book/' + isbn, 'Waterstones')} ${id === 'deals' ? '' : amazonButton(isbn) + disclosure()}</div>`,
   )
   const el = $('#quotes')
   const synopsis = $('#synopsis')
   performance.measure('Volume detail', {start})
-  if (state.profile.providers.includes('uk')) background('synopsis', {id:key,isbn}, synopsis, data => {
+  if (!checked && !b.synopsis && state.profile.providers.includes('uk')) background('synopsis', {id:key,isbn}, synopsis, data => {
     if (data.synopsis) synopsis.textContent = data.synopsis
   })
   if (!state.profile.providers.includes('shops')) {
     el.textContent = 'Price comparison is disabled in your household profile.'
     return
   }
-  background('prices', {id:key,isbn}, el, result => {
-  el.innerHTML =
+  function paintPrices(result) {
+    if (result.rows.length || result.amazon) shopping.prices[isbn] = result
+    if (id !== 'deals' && el.isConnected) {
+      const anchor = modal.querySelector('.extra a.secondary')
+      if (anchor) anchor.outerHTML = amazonButton(isbn)
+    }
+    el.innerHTML =
     (result.rows
       .map(
         ([shop, url, price, delivery, out]) =>
@@ -784,10 +943,15 @@ function detail(key, isbn) {
       )
       .join('') || '<p>No verified shop prices right now.</p>') +
     `<small>Checked ${stamp(result.at)} · One copy, standard UK delivery. Confirm stock and postage at checkout.</small>`
-  })
+  }
+  const current = freshPrice(isbn)
+  if (current) paintPrices(current)
+  else if (checked) el.textContent = 'No current prices verified.'
+  else background('prices', {id:key,isbn}, el, paintPrices)
 }
 async function update(action, data, msg) {
   state.library = await api(action, { id, ...data })
+  shopping.alerts = shopping.alerts.filter(code => !state.library.owned.includes(code))
   render()
   toast(msg)
 }
@@ -938,6 +1102,24 @@ document.onclick = async (e) => {
   const { act, isbn, kind: k } = el.dataset
   try {
     switch (act) {
+      case 'gapMenu':
+        return dialog(names[k] + ' · Vol. ' + el.dataset.n, checkMenu(id, 'gap-' + k + '-' + el.dataset.n))
+      case 'force':
+        return await forceCheck(el)
+      case 'scan':
+        return await scanPrices()
+      case 'dealFilter':
+        dealFilter = el.dataset.filter
+        return render()
+      case 'alert':
+        el.disabled = true
+        try {
+          shopping = await api('alert', {id:el.dataset.id, isbn, on:!shopping.alerts.includes(isbn)})
+          render()
+        } finally {
+          el.disabled = false
+        }
+        return
       case 'search':
         return search()
       case 'close':
@@ -951,7 +1133,7 @@ document.onclick = async (e) => {
       case 'more':
         return dialog(
           'Series options',
-          `<div class="menu"><button data-act="season">${icon('tv')}Add anime season</button><a href="#feed">${icon('calendar-days')}View UK releases</a></div>`,
+          `<div class="menu"><button data-act="season">${icon('tv')}Add anime season</button><a href="#feed">${icon('calendar-days')}View UK releases</a></div>${checkMenu(id)}`,
         )
       case 'formatVisibility': {
         const on = !enabled.has(k)
@@ -1022,6 +1204,7 @@ document.onclick = async (e) => {
       case 'feedOwn': {
         const on = !state.library.owned.includes(isbn)
         state.library = await api('own', { id: el.dataset.id, items: [isbn], on })
+        shopping.alerts = shopping.alerts.filter(code => !state.library.owned.includes(code))
         render()
         return toast(on ? 'Marked as owned' : 'Marked as missing')
       }

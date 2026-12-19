@@ -108,14 +108,15 @@ def portobello(isbn):
 
 
 def normalize(text):
-    return re.sub("[^a-z0-9]", "", text.lower())
+    key = re.sub("[^a-z0-9]", "", text.lower())
+    return "rezero" if key == "rezerostartinglifeinanotherworld" else key
 
 
 def edition(title, name, kind, isbn, when, url, image):
     # Older listings sometimes put the format before the volume number.
-    marker = re.search(r"\((light novel|manga)\)", name, re.I)
+    marker = re.search(r"\((light novel|novel|manga)\)", name, re.I)
     if marker:
-        kind = "novel" if marker[1].lower() == "light novel" else "manga"
+        kind = "novel" if marker[1].lower() in ("novel", "light novel") else "manga"
         name = name[:marker.start()] + name[marker.end():]
     m = NUMBERED.fullmatch(name.strip())
     if not m or normalize(title) != normalize(m[1]) or not valid(isbn):
@@ -259,56 +260,63 @@ def book_candidates(title):
     return results
 
 
-def discover(series):
+def discover(series, issues=None, only_gap=None):
     if series["kind"] == "anime" or not providers.enabled("uk"):
         return series["books"], False
     title = series["title"]
     known = {b["isbn"]: b for b in series["books"]}
-    candidates = book_candidates(title)
-    todo = {isbn: PORT + isbn for isbn in candidates if isbn not in known}
     errors = []
-    provider = series.get("provider")
-    if provider not in ("viz", "port"):
-        try:
-            for base, name, isbn, url in hachette(series.get("query", title)):
-                if normalize(base) == normalize(title):
-                    todo[isbn] = url
-        except Exception as e:
-            errors.append(str(e))
-    if provider == "viz" or (
-        series.get("custom") and not any(url.startswith(HUK) for url in todo.values()) and series["kind"] == "manga"
-    ):
-        try:
-            for isbn in viz(title):
-                todo[isbn] = PORT + isbn
-            if todo and series.get("custom"):
-                series["provider"] = "viz"
-        except Exception as e:
-            if provider == "viz":
+    candidates, todo, check = {}, {}, {}
+    if only_gap is None:
+        candidates = book_candidates(title)
+        todo = {isbn: PORT + isbn for isbn in candidates if isbn not in known}
+        provider = series.get("provider")
+        if provider not in ("viz", "port"):
+            try:
+                for base, name, isbn, url in hachette(series.get("query", title)):
+                    if normalize(base) == normalize(title):
+                        todo[isbn] = url
+            except Exception as e:
                 errors.append(str(e))
-    if (
-        provider in ("port", "both")
-        or series.get("custom")
-        and series.get("provider") != "viz"
-    ):
-        try:
-            for isbn, url, c in scifier(title):
-                if normalize(title) in normalize(c.select_one(".card-title").text):
-                    todo.setdefault(isbn, PORT + isbn)
-        except Exception as e:
-            errors.append(str(e))
-    # Recheck future releases and the newest published volume of each format.
-    today = date.today().isoformat()
-    past = {}
-    for book in known.values():
-        if book["date"] <= today:
-            past[book["kind"]] = max(book["date"], past.get(book["kind"], ""))
-    check = {
-        b["isbn"]: b["source"]
-        for b in known.values()
-        if b["date"] >= past.get(b["kind"], "")
-    }
-    check.update({k: v for k, v in todo.items() if k not in known})
+        if provider == "viz" or (
+            series.get("custom") and not any(url.startswith(HUK) for url in todo.values()) and series["kind"] == "manga"
+        ):
+            try:
+                for isbn in viz(title):
+                    todo[isbn] = PORT + isbn
+                if todo and series.get("custom"):
+                    series["provider"] = "viz"
+            except Exception as e:
+                if provider == "viz":
+                    errors.append(str(e))
+        if (
+            provider in ("port", "both")
+            or series.get("custom")
+            and series.get("provider") != "viz"
+        ):
+            try:
+                for isbn, url, c in scifier(title):
+                    if normalize(title) in normalize(c.select_one(".card-title").text):
+                        todo.setdefault(isbn, PORT + isbn)
+            except Exception as e:
+                errors.append(str(e))
+        # Recheck future releases and the newest published volume of each format.
+        today = date.today().isoformat()
+        past = {}
+        for book in known.values():
+            if book["date"] <= today:
+                past[book["kind"]] = max(book["date"], past.get(book["kind"], ""))
+        check = {
+            b["isbn"]: b["source"]
+            for b in known.values()
+            if b["date"] >= past.get(b["kind"], "")
+        }
+        check.update({k: v for k, v in todo.items() if k not in known})
+
+    # The UK listing omits the subtitle. Verify this candidate like every other ISBN.
+    if (normalize(title) == "rezero" and "novel" in providers.profile["formats"]
+            and only_gap in (None, ("novel", 1)) and "9780316315302" not in known):
+        check["9780316315302"] = PORT + "9780316315302"
 
     def load(pair):
         isbn, url = pair
@@ -343,6 +351,9 @@ def discover(series):
                 errors.append("Could not reconfirm " + expected)
             if result:
                 isbn = result["isbn"]
+                if only_gap and (result["kind"], result["n"]) != (only_gap[0], str(only_gap[1])):
+                    errors.append(f"Rejected {isbn}: different format or volume")
+                    continue
                 if result["kind"] not in providers.profile["formats"]:
                     continue
                 if not result.get("synopsis") and candidates.get(isbn):
@@ -408,7 +419,9 @@ def discover(series):
 
     gaps = [gap for gap in missing_volumes(known.values()) if gap[0] in providers.profile["formats"]]
     # Bound work for very long series, rotating through unresolved numbers.
-    if len(gaps) > 32:
+    if only_gap:
+        gaps = [gap for gap in gaps if gap == only_gap]
+    elif len(gaps) > 32 and issues is None:
         start = int(series.get("gapOffset", 0)) % len(gaps)
         series["gapOffset"] = (start + 32) % len(gaps)
         gaps = (gaps[start:] + gaps[:start])[:32]
@@ -417,8 +430,14 @@ def discover(series):
     for book in recovered:
         if book:
             known[book["isbn"]] = book
-    if any(missing_volumes(known.values())):
+    if not only_gap and any(missing_volumes(known.values())):
         errors.append("Earlier volumes unverified")
+    if issues is not None:
+        issues.extend(f"Unverified {kind} vol. {n}: no matching UK print record"
+                      for kind, n in missing_volumes(known.values()) if not only_gap or (kind, n) == only_gap)
+        issues.extend(f"Rejected ISBN {code}: no matching English print edition"
+                      for code in todo if code not in known)
+        issues.extend(errors)
     return sorted(
         known.values(), key=lambda b: (b["kind"] != series["kind"], float(b["n"]))
     ), bool(errors or not todo)
@@ -435,6 +454,9 @@ def quotes(isbn):
     if not valid(isbn):
         raise ValueError("Invalid ISBN")
 
+    issues = []
+    discounts = []
+
     def sci():
         for code, url, c in scifier(isbn):
             if code != isbn:
@@ -443,6 +465,12 @@ def quotes(isbn):
             if not value or not value.text.strip().startswith("£"):
                 continue
             price = pennies(value.text.strip()[1:])
+            rrp = c.select_one("[data-product-rrp-with-tax]")
+            text = c.get_text(" ", strip=True)
+            if rrp and re.fullmatch(r"£[0-9]+[.][0-9]{2}", rrp.text.strip()) and "Add to Cart" in text:
+                before = pennies(rrp.text.strip()[1:])
+                if before > price and not re.search("out of stock|unavailable", text, re.I):
+                    discounts.append(dict(shop="SciFier", price=price, before=before, rrp=True))
             shipping = None
             try:
                 text = page(
@@ -486,6 +514,10 @@ def quotes(isbn):
         ]["results"]["products"]:
             if item["handle"].startswith(isbn + "-") and item["type"] in PRINT:
                 price = pennies(item["price"])
+                if item.get("compare_at_price") and item.get("available") is True:
+                    before = pennies(item["compare_at_price"])
+                    if before > price:
+                        discounts.append(dict(shop="Rarewaves", price=price, before=before))
                 return [
                     "Rarewaves",
                     RARE + "/products/" + item["handle"],
@@ -495,10 +527,15 @@ def quotes(isbn):
                 ]
 
     def attempt(fn):
+        shop = {sci: "SciFier", rare: "Rarewaves", port: "Portobello"}[fn]
         started = time.perf_counter()
         try:
-            return fn()
-        except Exception:
+            row = fn()
+            if not row:
+                issues.append(f"{shop}: no matching print offer")
+            return row
+        except Exception as exc:
+            issues.append(f"{shop}: {type(exc).__name__}")
             return None
 
         finally:
@@ -508,6 +545,7 @@ def quotes(isbn):
         rows = list(filter(None, pool.map(attempt, [sci, rare, port])))
     return dict(
         at=int(time.time()),
+        issues=sorted(issues), discounts=discounts,
         rows=sorted(rows, key=lambda x: (x[4], x[3] is None, x[2] + (x[3] or 0))),
     )
 
