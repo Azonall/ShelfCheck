@@ -4,6 +4,7 @@ on:
     branches: [main, develop]
     tags: ['v*.*.*']
     paths:
+      - VERSION
       - Dockerfile
       - .dockerignore
       - .github/workflows/container.yml

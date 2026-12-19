@@ -717,6 +717,24 @@ async function refresh() {
   if (id !== 'feed') location.hash = 'feed'
   else load()
 }
+async function checkVersion() {
+  const button = $('#checkVersion')
+  const status = $('#versionStatus')
+  button.disabled = true
+  status.textContent = 'Checking for updates…'
+  try {
+    const { current, latest, newer } = await api('version')
+    if (!latest) throw Error()
+    if (newer) status.textContent = `Version ${latest} is available.`
+    else if (current === latest) status.innerHTML = icon('circle-check', 16) + 'You’re on the latest version.'
+    else status.textContent = `You’re ahead of the latest release (${latest}).`
+  } catch {
+    status.textContent = 'Couldn’t check for updates. Try again later.'
+  } finally {
+    button.disabled = false
+  }
+}
+
 document.onclick = async (e) => {
   if (
     e.target === modal &&
@@ -749,10 +767,18 @@ document.onclick = async (e) => {
           `<div class="menu"><button data-act="season">${icon('tv')}Add anime season</button><a href="#feed">${icon('calendar-days')}View UK releases</a></div>`,
         )
       case 'settings':
-        return dialog(
+        dialog(
           'Settings',
-          `<p>One shared library · No login</p><h3>UK release checks</h3><p>Followed series are checked daily. Only English print editions appear in the feed.</p><div class="menu"><button data-act="refresh">${icon('refresh-cw')}Check releases now</button><a download href="/api/export">${icon('download')}Export library (JSON backup)</a><button data-act="importPick">${icon('arrow-down')}Import library from JSON</button><input type="file" id="importFile" accept="application/json,.json" hidden><button data-act="add">${icon('plus')}Add a series</button></div><p>Importing adds series and merges your follows, owned volumes and watched seasons. It never removes existing data.</p>`,
+          `<p>One shared library · No login</p><h3>UK release checks</h3><p>Followed series are checked daily. Only English print editions appear in the feed.</p><div class="menu"><button data-act="refresh">${icon('refresh-cw')}Check releases now</button><a download href="/api/export">${icon('download')}Export library (JSON backup)</a><button data-act="importPick">${icon('arrow-down')}Import library from JSON</button><input type="file" id="importFile" accept="application/json,.json" hidden><button data-act="add">${icon('plus')}Add a series</button></div><p>Importing adds series and merges your follows, owned volumes and watched seasons. It never removes existing data.</p>
+          <section class="version">
+            <h3>ShelfCheck <span>${esc(state.version)}</span></h3>
+            <p id="versionStatus" role="status"></p>
+            <button class="secondary" id="checkVersion" data-act="checkVersion">${icon('refresh-cw', 16)}Check for updates</button>
+          </section>`,
         )
+        return checkVersion()
+      case 'checkVersion':
+        return checkVersion()
       case 'prev':
       case 'next': {
         const strip = el.closest('.rowhead').nextElementSibling

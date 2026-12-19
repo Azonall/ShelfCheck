@@ -104,6 +104,12 @@ Artwork belongs to its creators. Use this collection privately. [`legacy/artwork
 - Episode listings and cast credits depend on AniList and Kitsu coverage.
 - Price and release coverage depends on outside sites. Site changes, regional limits or rate limits can reduce it. Your local library still works offline.
 
+## Application updates
+
+Settings shows the installed version and checks the public GitHub `main` branch for a newer version. **Check for updates** repeats the check. Install updates through your Docker manager or update your source checkout.
+
+For each release, bump `VERSION` (major.minor.patch) in the same change as the release. Use the matching `vX.Y.Z` tag for a pinned image.
+
 ## Development
 
 Browser Performance measures include `Series page`, `Volume detail`, `Season detail` and `Retailer lookup`. The first three measure synchronous rendering. The server logs individual retailer durations on price cache misses. Detail responses are cached locally in the browser for 15 minutes and displayed during refresh.
