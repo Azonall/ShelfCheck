@@ -13,7 +13,7 @@
   <Category>MediaApp:Books</Category>
   <WebUI>http://[IP]:[PORT:8092]/</WebUI>
   <TemplateURL/>
-  <Icon/>
+  <Icon>https://raw.githubusercontent.com/Azonall/ShelfCheck/main/brand/icon-app-256.png</Icon>
   <ExtraParams>--read-only --cap-drop=ALL --security-opt=no-new-privileges:true</ExtraParams>
   <PostArgs/>
   <Config Name="Web UI" Target="8092" Default="8092" Mode="tcp" Description="ShelfCheck web interface. Change the host port if already in use." Type="Port" Display="always" Required="true" Mask="false">8092</Config>
