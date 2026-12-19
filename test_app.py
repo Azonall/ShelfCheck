@@ -251,6 +251,31 @@ class LibraryTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         sources.check_uk("Test", "manga", self.ids[0])
 
+    def test_rezero_recovers_early_novels_without_mixing_formats(self):
+        title = "Re:Zero Starting Life in Another World"
+        books = [book(i, "novel", isbn13(f"9780000000{i:02}"), "2020-01-01")
+                 for i in range(1, 10)]
+        for entry in books:
+            entry["source"] = sources.PORT + entry["isbn"]
+        series = dict(title=title, kind="novel", books=[books[8], books[7], self.series["books"][0] | {"kind": "manga"}])
+        card = sources.BeautifulSoup(title, "html.parser")
+
+        def search(query, *, first_page):
+            self.assertTrue(first_page)
+            number = int(query.split()[-1])
+            return [(books[number - 1]["isbn"], "", card)]
+
+        by_isbn = {b["isbn"]: b for b in books + series["books"]}
+        with (
+            patch.object(sources, "hachette", return_value=[]),
+            patch.object(sources, "scifier", side_effect=search),
+            patch.object(sources, "check_uk", side_effect=lambda t, k, code: by_isbn[code]),
+            patch.object(sources, "page", side_effect=TimeoutError),
+        ):
+            found, _ = sources.discover(series)
+        self.assertEqual([b["n"] for b in found if b["kind"] == "novel"], list("123456789"))
+        self.assertEqual(len(found), 10)
+
     def test_new_discovery_and_delayed_volume(self):
         series = dict(title="Test", kind="novel", books=[])
         code = self.ids[0]

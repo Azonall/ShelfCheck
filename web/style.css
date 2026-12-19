@@ -1417,3 +1417,33 @@ button.status:hover { text-decoration: underline; }
   margin-bottom: 12px;
 }
 #versionStatus svg { color: #62dcb0; }
+
+.formatSettings button,
+.animeGroups summary {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  gap: 12px;
+}
+.animeGroups h2 { margin-bottom: 14px; }
+.animeGroups details { border-top: 1px solid var(--edge); }
+.animeGroups summary {
+  cursor: pointer;
+  list-style: none;
+  min-height: 54px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.animeGroups summary::-webkit-details-marker { display: none; }
+.animeGroups summary:hover, .animeGroups details[open] summary { color: var(--lav); }
+.animeGroups .count { margin-left: auto; }
+.animeGroups details[open] summary svg { transform: rotate(90deg); }
+.animeGrid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: var(--gap);
+  padding: 6px 0 20px;
+}
+.animeGrid small { grid-column: 1 / -1; }

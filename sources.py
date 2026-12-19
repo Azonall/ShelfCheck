@@ -109,7 +109,8 @@ def edition(title, name, kind, isbn, when, url, image):
 
 def hachette(query):
     """Only use print entries in the UK publisher's own catalogue."""
-    for i in range(1, 11):
+    seen = set()
+    for i in range(1, 101):
         url = (
             HUK + ("/" if i == 1 else f"/page/{i}/") + "?s=" + quote_plus(query.lower())
         )
@@ -117,6 +118,10 @@ def hachette(query):
         cards = s.select("article.search-result")
         if not cards and "no results" not in s.get_text(" ", strip=True).lower():
             raise ValueError("UK search unavailable")
+        fingerprint = tuple(a.get("href") for a in s.select(".search-result__title a"))
+        if fingerprint in seen:
+            raise ValueError("Publisher repeated a results page")
+        seen.add(fingerprint)
         for c in cards:
             a = c.select_one(".search-result__title a")
             fmt = c.select_one(".search-result__format")
@@ -128,12 +133,25 @@ def hachette(query):
             isbn = link.rstrip("/").split("/")[-1]
             if m and link.startswith(HUK + "/titles/") and valid(isbn):
                 yield m[1], name, isbn, link
-        if not s.select_one(f'a[href*="/page/{i + 1}/?s="]'):
-            break
+        if not s.select_one(f'a[href*="/page/{i + 1}/"], a.next.page-numbers, a[rel="next"]'):
+            return
+    raise ValueError("Publisher results incomplete")
 
 
-def scifier(query):
-    for card in page(SCI + quote_plus(query)).select("article.card"):
+def scifier(query, *, first_page=False):
+    for number in range(1, 51):
+        url = SCI + quote_plus(query)
+        if number > 1:
+            url += f"&page={number}"
+        soup = page(url)
+        yield from scifier_cards(soup)
+        if first_page or query.isdigit() or not soup.select_one('a[rel="next"], .pagination-item--next a'):
+            return
+    raise ValueError("Retailer results incomplete")
+
+
+def scifier_cards(soup):
+    for card in soup.select("article.card"):
         a = card.select_one(".card-title a")
         if not a:
             continue
@@ -178,6 +196,17 @@ def viz(title):
             )
         if valid(code):
             yield code
+
+
+def missing_volumes(books):
+    """Find missing whole volumes independently for each print format."""
+    for kind in ("novel", "manga"):
+        numbers = [int(b["n"]) for b in books if b["kind"] == kind and b["n"].isdigit()]
+        if numbers:
+            present = set(numbers)
+            for number in range(1, min(max(numbers), 1000)):
+                if number not in present:
+                    yield kind, number
 
 
 def discover(series):
@@ -272,6 +301,29 @@ def discover(series):
                 if known.get(isbn, {}).get("synopsis") and not result.get("synopsis"):
                     result["synopsis"] = known[isbn]["synopsis"]
                 known[isbn] = result
+    # Broad searches can rank older editions below newer books and adaptations.
+    # Retry a bounded batch per refresh and still require an exact UK print match.
+    gaps = list(missing_volumes(known.values()))
+    for kind in ("novel", "manga"):
+        missing = [n for fmt, n in gaps if fmt == kind]
+        for number in missing[:8]:
+            try:
+                for isbn, _, card in scifier(f"{title} Vol. {number}", first_page=True):
+                    if isbn in known or normalize(title) not in normalize(card.get_text(" ", strip=True)):
+                        continue
+                    try:
+                        book = check_uk(title, kind, isbn)
+                    except Exception as exc:
+                        errors.append(str(exc))
+                        continue
+                    if book and book["kind"] == kind and book["n"] == str(number):
+                        known[isbn] = book
+                        break
+            except Exception as exc:
+                errors.append(str(exc))
+                break
+    if any(missing_volumes(known.values())):
+        errors.append("Earlier volumes unverified")
     return sorted(
         known.values(), key=lambda b: (b["kind"] != series["kind"], float(b["n"]))
     ), bool(errors or not todo)
