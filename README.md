@@ -1,5 +1,7 @@
 # ShelfCheck
 
+<p align="center"><img src="brand/logo-horizontal.png" alt="ShelfCheck logo" width="420"></p>
+
 ShelfCheck is a personal shelf tracker for English manga, light novels and anime. It shows which UK print volumes you own, which are missing, which anime seasons you have watched, and when new volumes are released. It also compares UK print prices by ISBN.
 
 It is built for one household on a trusted network. There are no accounts. Everyone who can reach the app can see and change the collection.
