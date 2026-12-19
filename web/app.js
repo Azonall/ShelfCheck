@@ -204,7 +204,7 @@ function background(endpoint, payload, target, paint) {
   const identity = endpoint === 'episodes'
     ? [s.title, s.seasons.find(v => v.number === payload.number)?.al]
     : []
-  const key = JSON.stringify([endpoint, payload, identity])
+  const key = JSON.stringify([endpoint, payload, identity, state.profile.revision])
   let saved
   try {
     saved = JSON.parse(localStorage.getItem(key))
@@ -267,6 +267,7 @@ function seasonDetail(number) {
 }
 
 function printCheck() {
+  if (!state.profile.providers.includes('uk')) return '<button data-act="profile">Choose print sources</button>'
   return state.refreshing || state.checking?.includes(id)
     ? 'Checking editions…'
     : '<button data-act="checkPrint">Check this series</button>'
@@ -373,7 +374,7 @@ function render(reset = false) {
   if (s) {
     performance.measure('Series page', {start})
     const key = id
-    if (!requests.has(key) && Date.now() / 1000 - (s.metadataAt || 0) > 86400) {
+    if (state.profile.providers.includes('anilist') && !requests.has(key) && Date.now() / 1000 - (s.metadataAt || 0) > 86400) {
       requests.set(key, api('franchise', {id}).then(result => {
         if (id !== key) return
         if (result.pending) {
@@ -389,10 +390,23 @@ function render(reset = false) {
   )
     pollTimer = setTimeout(() => load(), 2000)
 }
+let offeredSetup = false
 async function load(reset = false) {
   try {
     state = await api('library')
+    for (const key of formats) {
+      if (!state.profile.formats.includes(key)) enabled.delete(key)
+      else {
+        try {
+          if (localStorage.getItem('shelfcheck.' + key) !== 'off') enabled.add(key)
+        } catch {}
+      }
+    }
     render(reset)
+    if (!offeredSetup && !state.profile.revision && !modal.open) {
+      offeredSetup = true
+      editProfile()
+    }
   } catch (e) {
     toast('Could not load library. ' + e.message)
   }
@@ -754,9 +768,13 @@ function detail(key, isbn) {
   const el = $('#quotes')
   const synopsis = $('#synopsis')
   performance.measure('Volume detail', {start})
-  background('synopsis', {id:key,isbn}, synopsis, data => {
+  if (state.profile.providers.includes('uk')) background('synopsis', {id:key,isbn}, synopsis, data => {
     if (data.synopsis) synopsis.textContent = data.synopsis
   })
+  if (!state.profile.providers.includes('shops')) {
+    el.textContent = 'Price comparison is disabled in your household profile.'
+    return
+  }
   background('prices', {id:key,isbn}, el, result => {
   el.innerHTML =
     (result.rows
@@ -780,6 +798,112 @@ async function refresh() {
   if (id !== 'feed') location.hash = 'feed'
   else load()
 }
+const sourceOptions = [
+  ['kitsu', 'Kitsu', 'Search series by title and find episode summaries.', 'all'],
+  ['uk', 'UK print catalogues', 'Verify English ISBNs and release dates with publishers and bookshops. Required for new print volumes.', 'print'],
+  ['openlibrary', 'Open Library', 'Find older editions and missing ISBNs. Public, rate limited.', 'print'],
+  ['google', 'Google Books', 'Find volumes, ISBNs and descriptions using your project quota.', 'print', 'https://developers.google.com/books/docs/v1/using'],
+  ['isbndb', 'ISBNdb', 'Search an additional commercial book catalogue. Requires a subscription.', 'print', 'https://isbndb.com/apidocs'],
+  ['shops', 'UK price comparison', 'Compare prices at SciFier, Rarewaves and Portobello.', 'print'],
+  ['anilist', 'AniList', 'Discover related anime, recommendations, posters and voice credits. Includes MyAnimeList title search.', 'anime'],
+  ['jikan', 'Jikan', 'Fill in episode titles using MyAnimeList IDs. Public, rate limited.', 'anime'],
+]
+
+function editProfile() {
+  const profile = state.profile
+  const first = !profile.revision
+  const selected = new Set(profile.formats)
+  const active = new Set(profile.providers)
+  if (first) {
+    active.add('openlibrary')
+    active.add('jikan')
+  }
+  dialog(first ? 'Set up ShelfCheck' : 'Household profile', `
+    <p>Choose what to track and where ShelfCheck looks for information. These choices apply to the shared library.</p>
+    <form id="profile">
+      <div class="rowhead"><h3>Formats</h3><button type="button" id="selectAll">Select all</button></div>
+      <div class="formatChoices">${formats.map(key => `<label><input type="checkbox" name="format" value="${key}" ${selected.has(key) ? 'checked' : ''}>${names[key]}</label>`).join('')}</div>
+      <h3>Sources</h3>
+      ${sourceOptions.map(([key, title, description, group, url]) => {
+        const saved = profile.configured.includes(key)
+        return `<section data-group="${group}">
+          <label><input name="source" value="${key}" type="checkbox" ${active.has(key) ? 'checked' : ''}>${title}</label>
+          <small>${description}</small>
+          ${url ? `<div class="credential">
+            <label>${title} API key<input type="password" autocomplete="new-password" name="${key}" minlength="8" maxlength="512" placeholder="${saved ? 'Key saved · enter to replace' : 'Enter API key'}"></label>
+            ${link(url, 'Get a key')}
+            ${saved ? `<label><input type="checkbox" name="remove" value="${key}">Remove saved key</label>` : ''}
+          </div>` : ''}
+        </section>`
+      }).join('')}
+      <p>Keys are stored on this server. Anyone using this library can run lookups against your quota.</p>
+      <button class="primary" type="submit">${first ? 'Start using ShelfCheck' : 'Save profile'}</button>
+    </form>`)
+  const form = $('#profile')
+  modal.addEventListener('close', () => {
+    for (const field of form.querySelectorAll('[type=password]')) field.value = ''
+  }, {once:true})
+  const inputs = $$('#profile [name=format]')
+  const sources = $$('#profile [name=source]')
+  const chosen = () => inputs.filter(el => el.checked).map(el => el.value)
+  function sync() {
+    const picks = chosen()
+    form.querySelector('[type=submit]').disabled = !picks.length
+    const print = picks.some(k => k !== 'anime')
+    const uk = sources.find(el => el.value === 'uk').checked
+    for (const box of sources) {
+      const row = box.closest('section')
+      row.hidden = row.dataset.group === 'anime' ? !picks.includes('anime') : row.dataset.group === 'print' && !print
+      box.disabled = row.hidden || (!uk && ['openlibrary', 'google', 'isbndb'].includes(box.value))
+      const field = row.querySelector('input[type=password]')
+      if (!field) continue
+      const remove = row.querySelector('[name=remove]')
+      if (remove?.checked) box.checked = false
+      field.disabled = box.disabled || !box.checked
+      field.required = !field.disabled && !remove
+      row.querySelector('.credential').hidden = !box.checked && !remove
+    }
+  }
+  $('#selectAll').onclick = () => {
+    inputs.forEach(el => { el.checked = true })
+    sync()
+  }
+  form.onchange = sync
+  sync()
+  form.onsubmit = async event => {
+    event.preventDefault()
+    const button = form.querySelector('[type=submit]')
+    const data = new FormData(form)
+    const keys = {}
+    for (const name of ['google', 'isbndb']) {
+      if (data.getAll('remove').includes(name)) keys[name] = null
+      else if (data.get(name)) keys[name] = data.get(name).trim()
+    }
+    button.disabled = true
+    try {
+      const result = await api('profile', {
+        formats: chosen(), providers: data.getAll('source'), keys, revision: profile.revision,
+      })
+      state.profile = result
+      const allHidden = !result.formats.some(key => enabled.has(key))
+      for (const key of result.formats) {
+        if (allHidden || !profile.formats.includes(key)) {
+          enabled.add(key)
+          try { localStorage.removeItem('shelfcheck.' + key) } catch {}
+        }
+      }
+      filter = 'all'
+      if (form.isConnected) modal.close()
+      await load()
+      toast('Household profile saved')
+    } catch (err) {
+      if (form.isConnected) $('dialog [role=alert]').textContent = err.message
+    } finally {
+      button.disabled = false
+    }
+  }
+}
+
 async function checkVersion() {
   const button = $('#checkVersion')
   const status = $('#versionStatus')
@@ -841,11 +965,13 @@ document.onclick = async (e) => {
         }
         return render()
       }
+      case 'profile':
+        return editProfile()
       case 'settings':
         dialog(
           'Settings',
-          `<p>One shared library · No login</p><h3>Show formats on this device</h3>
-          <div class="formatSettings">${formats.map(key =>
+          `<div class="menu"><button data-act="profile">${icon('settings')}Household profile &amp; sources</button></div><h3>Show formats on this device</h3>
+          <div class="formatSettings">${state.profile.formats.map(key =>
             `<button role="switch" aria-checked="${enabled.has(key)}" data-act="formatVisibility" data-kind="${key}">${names[key]}<span class="toggle"></span></button>`
           ).join('')}</div><h3>UK release checks</h3><p>Followed series are checked daily. Only English print editions appear in the feed.</p><div class="menu"><button data-act="refresh">${icon('refresh-cw')}Check releases now</button><a download href="/api/export">${icon('download')}Export library (JSON backup)</a><button data-act="importPick">${icon('arrow-down')}Import library from JSON</button><input type="file" id="importFile" accept="application/json,.json" hidden><button data-act="add">${icon('plus')}Add a series</button></div><p>Importing adds series and merges your follows, owned volumes and watched seasons. It never removes existing data.</p>
           <section class="version">

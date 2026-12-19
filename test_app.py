@@ -66,6 +66,75 @@ def fixture():
     }
 
 
+class ProviderTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.directory = Path(temp.name)
+        context = patch.object(app.providers, "profile", dict(
+            formats=["novel"], providers=["uk", "openlibrary"], keys={}
+        ))
+        context.start()
+        self.addCleanup(context.stop)
+
+    def test_private_keys_are_write_only_and_removable(self):
+        data = dict(formats=["novel"], providers=["uk", "google"], revision=0)
+        with self.assertRaises(ValueError):
+            app.providers.save(self.directory, data)
+        key = "example-test-key"
+        profile = app.providers.save(self.directory, dict(data, keys={"google": key}))
+        self.assertEqual(profile["configured"], ["google"])
+        path = self.directory / "providers.json"
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        app.providers.load(self.directory)
+        for payload in (profile, app.snapshot(), app.export_library()):
+            self.assertNotIn(key, json.dumps(payload))
+        with self.assertRaises(ValueError):
+            app.providers.save(self.directory, data)
+        app.providers.save(self.directory, dict(
+            formats=["anime"], providers=["kitsu"], revision=1, keys={"google": None}
+        ))
+        self.assertNotIn(key, path.read_text())
+
+    def test_catalogue_isbns_require_uk_verification(self):
+        code = isbn13("978000000000")
+        api = {"docs": [{"title": "Test Vol. 1", "isbn": [code, code, "invalid"]}]}
+        series = dict(title="Test", kind="novel", books=[])
+        with (
+            patch.object(app.providers, "fetch", return_value=api) as fetch,
+            patch.object(sources, "hachette", return_value=[]),
+            patch.object(sources, "check_uk", return_value=None) as verify,
+        ):
+            books, _ = sources.discover(series)
+            self.assertEqual(books, [])
+            self.assertEqual(fetch.call_args.args[0], "openlibrary")
+            verify.assert_called_once_with("Test", "novel", code)
+            verify.return_value = book(1, "novel", code, "2020-01-01")
+            books, _ = sources.discover(series)
+            self.assertEqual([b["isbn"] for b in books], [code])
+
+    def test_anime_only_skips_books_and_uses_jikan(self):
+        app.providers.profile.update(formats=["anime"], providers=["jikan", "uk", "google"])
+        series = dict(title="Test", kind="manga", books=[], seasons=[dict(number=1, mal=42)])
+        data = {"data": [{"mal_id": 1, "title": "First"}], "pagination": {"has_next_page": False}}
+        with patch.object(app.providers, "fetch", return_value=data) as fetch:
+            self.assertEqual(sources.discover(series), ([], False))
+            result = app.season_detail(series, 1)
+            self.assertEqual(result["episodes"], [dict(number=1, title="First")])
+            fetch.assert_called_once_with("jikan", "https://api.jikan.moe/v4/anime/42/episodes?page=1")
+
+    def test_book_source_failure_does_not_hide_other_isbns(self):
+        code = isbn13("978000000000")
+        app.providers.profile.update(providers=["google", "openlibrary", "isbndb"])
+        google = {"items": [{"volumeInfo": {
+            "language": "en", "title": "Example Vol. 1", "description": "Synopsis",
+            "industryIdentifiers": [{"type": "ISBN_13", "identifier": code}]
+        }}]}
+        commercial = {"books": [{"title": "Example Vol. 1", "isbn13": code}]}
+        with patch.object(app.providers, "fetch", side_effect=[google, TimeoutError(), commercial]):
+            self.assertEqual(sources.book_candidates("Example"), {code: "Synopsis"})
+
+
 class VersionTests(unittest.TestCase):
     def test_update_status(self):
         with patch.object(app, "VERSION", "1.9.0"), patch.object(sources, "urlopen") as fetch:

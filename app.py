@@ -17,6 +17,7 @@ from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "vendor"))
 import sources
+import providers
 from store import Store
 
 ROOT = Path(__file__).resolve().parent
@@ -50,6 +51,7 @@ legacy_artwork = (
     json.loads(LEGACY_ARTWORK.read_text()) if LEGACY_ARTWORK.exists() else {}
 )
 STORE = Store(DATA, legacy_artwork)
+providers.load(DATA)
 atexit.register(STORE.close)
 catalog = STORE.load_catalog()
 personal = STORE.load_personal()
@@ -61,6 +63,7 @@ def snapshot():
         return copy.deepcopy(
             dict(
                 version=VERSION,
+                profile=providers.public(),
                 series=catalog,
                 library=personal,
                 today=date.today().isoformat(),
@@ -127,6 +130,8 @@ def mark(key, items, on):
 
 
 def anime_info(aid, dub, number=1):
+    if not providers.enabled("anilist"):
+        raise ValueError("Enable AniList in your profile.")
     if not re.fullmatch(r"[1-9]\d{0,7}", aid):
         raise ValueError("Enter a numeric AniList anime ID.")
     query = """query ($id: Int) { Media(id: $id, type: ANIME) {
@@ -224,7 +229,7 @@ def search(query):
     with LOCK:
         stamp, hits = suggestions.get(key, (0, []))
     if time.monotonic() - stamp > 900 or not stamp:
-        root = ROOTS.get(sources.search_key(text))
+        root = ROOTS.get(sources.search_key(text)) if "anime" in providers.profile["formats"] else None
         try:
             hits = sources.search_titles(text)
         except ValueError:
@@ -241,6 +246,8 @@ def search(query):
         with LOCK:
             if len(suggestions) >= 100:
                 suggestions.pop(next(iter(suggestions)))
+            for h in hits:
+                h["formats"] = [f for f in h["formats"] if f in providers.profile["formats"]]
             suggestions[key] = (time.monotonic(), hits)
     return [
         {
@@ -313,6 +320,8 @@ def quick_add(data):
                 poster["al"] = int(hit["anilist"])
             if hit.get("upcoming"):
                 poster.update(upcoming=True, year=hit["year"] or "Announced")
+        if hit.get("mal"):
+            poster["mal"] = hit["mal"]
         if hit.get("kitsu"):
             poster["kitsu"] = hit["kitsu"]
     with LOCK:
@@ -348,11 +357,13 @@ def quick_add(data):
             poster=hit["poster"],
             seasons=[poster] if poster else [],
         )
-        known_links(catalog[key])
+        if "anime" in providers.profile["formats"]:
+            known_links(catalog[key])
         STORE.save_series(key, catalog[key])
         mark("following", [key], True)
-        checking.add(key)
-    threading.Thread(target=import_print, args=(key,), daemon=True).start()
+        if providers.enabled("uk"):
+            checking.add(key)
+            threading.Thread(target=import_print, args=(key,), daemon=True).start()
     threading.Thread(target=background_enrich, args=(key,), daemon=True).start()
     return {"id": key}
 
@@ -448,6 +459,8 @@ pending_metadata = set()
 
 
 def enrich(key):
+    if not providers.enabled("anilist"):
+        return {}
     with LOCK:
         if key in pending_metadata:
             return {"pending": True}
@@ -505,9 +518,11 @@ def season_detail(series, number):
         raise ValueError("Unknown season")
     aid = season.get("al") or (root_id(series) if number == 1 else None)
     result = {}
-    if aid:
+    mal = season.get("mal") or (series.get("mal") if number == 1 else None)
+    if aid and providers.enabled("anilist"):
         try:
             media = sources.media_info(aid)
+            mal = media.get("idMal") or mal
             result.update(sources.season_fields(media))
             languages = {actor["languageV2"] for edge in media["characters"]["edges"]
                          for actor in edge["voiceActors"] if actor.get("languageV2")}
@@ -527,17 +542,29 @@ def season_detail(series, number):
                 ))
         except Exception:
             pass
-    if season.get("kitsu"):
+    if season.get("kitsu") and providers.enabled("kitsu") and "anime" in providers.profile["formats"]:
         try:
             episodes = sources.episode_list(season["kitsu"])
             if episodes:
                 result["episodes"] = episodes
         except Exception:
             pass
+    if providers.enabled("jikan") and mal and not any(e.get("summary") for e in result.get("episodes", [])):
+        episodes = providers.episodes(mal)
+        if episodes and len(episodes) >= len(result.get("episodes", [])):
+            result["episodes"] = episodes
     return result
 
 
 def action(path, d):
+    if path == "profile":
+        with LOCK:
+            result = providers.save(DATA, d)
+            suggestions.clear()
+            cache.clear()
+        if providers.enabled("uk") and personal["following"]:
+            threading.Thread(target=refresh, daemon=True).start()
+        return result
     if path == "search":
         hits = search(d["query"])
         if d.get("seasonOf"):
@@ -558,6 +585,8 @@ def action(path, d):
     if key not in catalog:
         raise ValueError("Unknown series")
     if path == "checkPrint":
+        if not providers.enabled("uk"):
+            raise ValueError("Enable UK print catalogues in your profile.")
         with LOCK:
             if key in checking or refreshing.locked():
                 return {}
@@ -573,8 +602,12 @@ def action(path, d):
         if not any(b["isbn"] == isbn for b in catalog[key]["books"]):
             raise ValueError("Unknown ISBN")
         if path == "synopsis":
+            if not providers.enabled("uk"):
+                return {}
             book, _, _ = sources.portobello(isbn)
             return {"synopsis": sources.clean_text(book.get("description"))}
+        if not providers.enabled("shops"):
+            raise ValueError("Price checks disabled")
         if time.time() - cache.get(isbn, {}).get("at", 0) > 900:
             cache[isbn] = sources.quotes(isbn)
         return cache[isbn]

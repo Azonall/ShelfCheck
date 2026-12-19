@@ -1,6 +1,7 @@
 """UK paperback/hardback discovery and exact-edition shop quotes."""
 
 import json
+import providers
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -241,12 +242,30 @@ def missing_volumes(books):
                     yield kind, number
 
 
+def book_candidates(title):
+    results = {}
+    for name in ("google", "openlibrary", "isbndb"):
+        if not providers.enabled(name):
+            continue
+        try:
+            for label, isbn, synopsis in providers.candidates(name, title):
+                code = str(isbn).replace("-", "")
+                if valid(code) and normalize(title) in normalize(label):
+                    results.setdefault(code, synopsis)
+                if len(results) >= 100:
+                    return results
+        except Exception:
+            print("Book lookup unavailable:", name, flush=True)
+    return results
+
+
 def discover(series):
-    if series["kind"] == "anime":
+    if series["kind"] == "anime" or not providers.enabled("uk"):
         return series["books"], False
     title = series["title"]
     known = {b["isbn"]: b for b in series["books"]}
-    todo = {}
+    candidates = book_candidates(title)
+    todo = {isbn: PORT + isbn for isbn in candidates if isbn not in known}
     errors = []
     provider = series.get("provider")
     if provider not in ("viz", "port"):
@@ -257,7 +276,7 @@ def discover(series):
         except Exception as e:
             errors.append(str(e))
     if provider == "viz" or (
-        series.get("custom") and not todo and series["kind"] == "manga"
+        series.get("custom") and not any(url.startswith(HUK) for url in todo.values()) and series["kind"] == "manga"
     ):
         try:
             for isbn in viz(title):
@@ -324,6 +343,10 @@ def discover(series):
                 errors.append("Could not reconfirm " + expected)
             if result:
                 isbn = result["isbn"]
+                if result["kind"] not in providers.profile["formats"]:
+                    continue
+                if not result.get("synopsis") and candidates.get(isbn):
+                    result["synopsis"] = clean_text(candidates[isbn])
                 if isbn in known and (
                     (known[isbn].get("image") or "").startswith("/images/")
                     or (known[isbn].get("image") and not result["image"])
@@ -343,7 +366,7 @@ def discover(series):
     unmatched = [code for code, url in todo.items() if code not in known and url.startswith(HUK)]
     with ThreadPoolExecutor(3) as pool:
         for book in pool.map(retry_isbn, unmatched):
-            if book:
+            if book and book["kind"] in providers.profile["formats"]:
                 known[book["isbn"]] = book
 
     # Broad searches can rank older editions below newer books and adaptations.
@@ -383,7 +406,7 @@ def discover(series):
         except Exception as exc:
             errors.append(str(exc))
 
-    gaps = list(missing_volumes(known.values()))
+    gaps = [gap for gap in missing_volumes(known.values()) if gap[0] in providers.profile["formats"]]
     # Bound work for very long series, rotating through unresolved numbers.
     if len(gaps) > 32:
         start = int(series.get("gapOffset", 0)) % len(gaps)
@@ -495,6 +518,8 @@ def search_key(value):
 
 
 def _suggestions(query, medium):
+    if not providers.enabled("kitsu"):
+        return []
     suffix = "&include=mappings" if medium == "anime" else ""
     data = json.loads(
         get(
@@ -505,6 +530,11 @@ def _suggestions(query, medium):
         r["id"]: r["attributes"]["externalId"]
         for r in data.get("included", [])
         if r["attributes"].get("externalSite") == "anilist/anime"
+    }
+    mal_links = {
+        r["id"]: r["attributes"]["externalId"]
+        for r in data.get("included", [])
+        if r["attributes"].get("externalSite") == "myanimelist/anime"
     }
     rows = []
     for item in data["data"]:
@@ -531,6 +561,7 @@ def _suggestions(query, medium):
             continue
         maps = item.get("relationships", {}).get("mappings", {}).get("data", [])
         aid = next((str(links[m["id"]]) for m in maps if m["id"] in links), "")
+        mal = next((str(mal_links[m["id"]]) for m in maps if m["id"] in mal_links), "")
         posters = attrs.get("posterImage") or {}
         rows.append(
             dict(
@@ -538,6 +569,7 @@ def _suggestions(query, medium):
                 kind="anime" if medium == "anime" else subtype,
                 year=(attrs.get("startDate") or "")[:4],
                 anilist=aid,
+                mal=mal,
                 image=posters.get("small") or posters.get("medium") or "",
                 poster=posters.get("large") or posters.get("original") or "",
                 banner=(attrs.get("coverImage") or {}).get("large"),
@@ -550,11 +582,17 @@ def _suggestions(query, medium):
 
 
 def search_titles(query):
-    # Search titles only. UK dates and ISBNs still come solely from discover().
+    # Prefer title search. An exact verified book also supports print-only setups.
     groups = {}
     failures = 0
     with ThreadPoolExecutor(2) as pool:
-        jobs = [pool.submit(search_medium, query, m) for m in ("anime", "manga")]
+        formats = providers.profile["formats"]
+        media = []
+        if "anime" in formats:
+            media.append("anime")
+        if set(formats) & {"manga", "novel"}:
+            media.append("manga")
+        jobs = [pool.submit(search_medium, query, m) for m in media]
         for job in jobs:
             try:
                 hits = job.result()
@@ -562,6 +600,8 @@ def search_titles(query):
                 failures += 1
                 continue
             for hit in hits:
+                if hit["kind"] not in formats:
+                    continue
                 key = search_key(hit["title"])
                 group = groups.setdefault(key, {**hit, "formats": []})
                 if hit["kind"] == "anime" and group["kind"] == "anime" and hit["format"] in ("TV", "tv"):
@@ -570,7 +610,16 @@ def search_titles(query):
                     group["formats"].append(hit["kind"])
                     if hit["kind"] == "novel" or group["kind"] == "anime":
                         group["kind"] = hit["kind"]
-    if failures == 2:
+    if not groups and set(formats) & {"manga", "novel"} and providers.enabled("uk"):
+        for isbn in list(book_candidates(query))[:5]:
+            try:
+                book = check_uk(query, "novel" if "novel" in formats and "manga" not in formats else "manga", isbn)
+            except Exception:
+                continue
+            if book and book["kind"] in formats:
+                return [dict(title=query, kind=book["kind"], formats=[book["kind"]],
+                             image=book["image"], poster=book["image"], year="", format=book["kind"])]
+    if failures == len(jobs):
         raise ValueError("Online search is unavailable. Try again in a moment.")
     needle = search_key(query)
 
@@ -589,6 +638,8 @@ def search_titles(query):
 
 def anime_prefix(query):
     """Resolve incomplete words that Kitsu's title search misses."""
+    if not providers.enabled("anilist"):
+        return []
     url = (
         "https://myanimelist.net/search/prefix.json?type=anime&keyword="
         + quote_plus(query)
@@ -650,9 +701,11 @@ def clean_text(value):
 
 
 def media_info(aid):
+    if not providers.enabled("anilist"):
+        raise ValueError("AniList disabled")
     query = """query ($id:Int!) {
       Media(id:$id,type:ANIME) {
-        id title {english romaji} coverImage {large} description status genres bannerImage averageScore
+        id idMal title {english romaji} coverImage {large} description status genres bannerImage averageScore
         startDate {year month day} streamingEpisodes {title}
         characters(perPage:12,role:MAIN) {edges {
           node {name {full} image {medium} description(asHtml:false)}
