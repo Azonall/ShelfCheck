@@ -157,16 +157,29 @@ function shelf(k) {
   if (!all.length) return ''
   const out = all.filter(b => !future(b))
   const count = out.filter(owned).length
-  const show = gaps ? out.filter(b => !owned(b)) : all
+  const show = gaps ? out.filter(b => !owned(b)) : [...all]
+  const present = new Set(all.map(b => Number(b.n)))
+  const last = Math.max(0, ...all.map(b => Number(b.n)).filter(Number.isInteger))
+  const missing = []
+  for (let n = 1; n < Math.min(last, 1000); n++) {
+    if (!present.has(n)) missing.push({n})
+  }
+  show.push(...missing)
+  show.sort((a, b) => Number(a.n) - Number(b.n))
   const title = names[k]
-  const first = all.find(b => Number(b.n) >= 1)
-  const notice = first && Number(first.n) >= 2
-    ? `<p class="searchNote">Earlier volumes haven’t been verified yet. ${state.refreshing || state.checking?.includes(id) ? 'Checking editions…' : '<button data-act="checkPrint">Check this series</button>'}</p>`
+  const notice = missing.length
+    ? `<p class="searchNote">${missing.length} UK print ${missing.length === 1 ? 'edition needs' : 'editions need'} verification. ${printCheck()}</p>`
     : ''
+  const cards = show.map((book, index) => book.isbn ? cover(book, false, index >= 8) :
+    `<article class="volume unverified">
+      <div class="poster"><span class="placeholder">${icon('book-open', 28)}Vol. ${book.n}</span></div>
+      <div class="caption"><strong>Vol. ${book.n}</strong></div>
+      <small>Edition unverified</small>
+    </article>`)
   return `<section class="shelf"><div class="rowhead"><h2>${icon(k === 'manga' ? 'library-big' : 'book-open', 22)}${title}</h2>
  <span class="count">${count} / ${out.length} owned</span>
  <div class="arrows">${btn('prev', 'chevron-left', 'Previous ' + title)}${btn('next', 'chevron-right', 'Next ' + title)}</div></div>
- <div class="strip" data-key="${k}">${show.map((b, i) => cover(b, false, i >= 8)).join('') || '<small>No gaps in this row.</small>'}</div>${notice}</section>`
+ <div class="strip" data-key="${k}">${cards.join('') || '<small>No gaps in this row.</small>'}</div>${notice}</section>`
 }
 function tile(key, reason = false) {
   const a = visibleSeries(state.series[key])
@@ -253,11 +266,17 @@ function seasonDetail(number) {
   background('episodes', {id, number}, summary, paint)
 }
 
+function printCheck() {
+  return state.refreshing || state.checking?.includes(id)
+    ? 'Checking editions…'
+    : '<button data-act="checkPrint">Check this series</button>'
+}
+
 function printNote() {
   if (filter === 'anime' || (!enabled.has('novel') && !enabled.has('manga')) || !s.custom || s.kind === 'anime') return ''
   if (state.checking?.includes(id)) return '<p class="searchNote">Checking UK print editions…</p>'
   if (!state.series[id].books.length)
-    return '<p class="searchNote">No UK print volumes verified yet. Followed titles are checked daily.</p>'
+    return `<p class="searchNote">No UK print volumes verified yet. ${printCheck()}</p>`
   return ''
 }
 function animeShelf() {

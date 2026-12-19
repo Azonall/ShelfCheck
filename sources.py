@@ -21,7 +21,7 @@ NUMBERED = re.compile(
     re.I,
 )
 ENGLISH = re.compile(
-    r"viz media|square enix|yen press|little, brown|kodansha (?:america|usa)|seven seas|j-novel club|vertical inc|tokyopop|dark horse|denpa|one peace books",
+    r"viz media|square enix|yen press|yen on|little, brown|\bkodansha\b|seven seas|j-novel club|vertical inc|tokyopop|dark horse|denpa|one peace books",
     re.I,
 )
 
@@ -51,37 +51,59 @@ def valid(isbn):
     )
 
 
-def structured(soup, category):
-    for t in soup.select('script[type="application/ld+json"]'):
+def structured(soup, category, isbn=None):
+    for script in soup.select('script[type="application/ld+json"]'):
         try:
-            data = json.loads(t.string or "")
+            data = json.loads(script.string or "")
         except ValueError:
             continue
-        if isinstance(data, dict) and category in (
-            [data.get("@type")]
-            if isinstance(data.get("@type"), str)
-            else data.get("@type", [])
-        ):
-            return data
+        records = data if isinstance(data, list) else [data]
+        for record in records:
+            if not isinstance(record, dict):
+                continue
+            if isinstance(record.get("@graph"), list):
+                records.extend(record["@graph"])
+            types = record.get("@type") or []
+            if isinstance(types, str):
+                types = [types]
+            if category not in types:
+                continue
+            if isbn is None or re.sub(r"[- ]", "", str(record.get("isbn", ""))) == isbn:
+                return record
     raise ValueError("No matching catalogue record")
 
 
+def print_format(value):
+    return str(value).rstrip("/").split("/")[-1].lower() in {
+        fmt.lower() for fmt in PRINT
+    }
+
+
+def cover_image(record):
+    image = record.get("image")
+    if isinstance(image, list):
+        image = next(iter(image), None)
+    if isinstance(image, dict):
+        image = image.get("url")
+    return image if isinstance(image, str) else ""
+
+
 def portobello(isbn):
+    if not valid(isbn):
+        raise ValueError("Invalid ISBN")
     soup = page(PORT + isbn)
-    book = structured(soup, "Book")
-    product = structured(soup, "Product")
-    if (
-        not valid(isbn)
-        or book["isbn"] != isbn
-        or product["isbn"] != isbn
-        or book["bookFormat"] not in PRINT
-    ):
+    book = structured(soup, "Book", isbn)
+    if not print_format(book.get("bookFormat")):
         raise ValueError("No matching print ISBN")
-    return (
-        book,
-        product["offers"],
-        "currently unavailable" in soup.get_text(" ", strip=True).lower(),
-    )
+    # Out-of-stock and older books may have no corresponding shop offer.
+    try:
+        product = structured(soup, "Product", isbn)
+    except ValueError:
+        product = book
+    offer = product.get("offers") or {}
+    if isinstance(offer, list):
+        offer = next((o for o in offer if isinstance(o, dict)), {})
+    return book, offer, "currently unavailable" in soup.get_text(" ", strip=True).lower()
 
 
 def normalize(text):
@@ -89,11 +111,14 @@ def normalize(text):
 
 
 def edition(title, name, kind, isbn, when, url, image):
+    # Older listings sometimes put the format before the volume number.
+    marker = re.search(r"\((light novel|manga)\)", name, re.I)
+    if marker:
+        kind = "novel" if marker[1].lower() == "light novel" else "manga"
+        name = name[:marker.start()] + name[marker.end():]
     m = NUMBERED.fullmatch(name.strip())
     if not m or normalize(title) != normalize(m[1]) or not valid(isbn):
         return
-    if m[3]:
-        kind = "manga" if m[3].lower() == "manga" else "novel"
     day = date.fromisoformat(when[:10])
     if not 1950 <= day.year <= date.today().year + 5:
         return
@@ -107,7 +132,7 @@ def edition(title, name, kind, isbn, when, url, image):
     )
 
 
-def hachette(query):
+def hachette(query, *, first_page=False):
     """Only use print entries in the UK publisher's own catalogue."""
     seen = set()
     for i in range(1, 101):
@@ -133,7 +158,7 @@ def hachette(query):
             isbn = link.rstrip("/").split("/")[-1]
             if m and link.startswith(HUK + "/titles/") and valid(isbn):
                 yield m[1], name, isbn, link
-        if not s.select_one(f'a[href*="/page/{i + 1}/"], a.next.page-numbers, a[rel="next"]'):
+        if first_page or not s.select_one(f'a[href*="/page/{i + 1}/"], a.next.page-numbers, a[rel="next"]'):
             return
     raise ValueError("Publisher results incomplete")
 
@@ -156,25 +181,32 @@ def scifier_cards(soup):
         if not a:
             continue
         url = a["href"].split("?")[0]
-        m = re.search(r"-(97[89]\d{10})/?$", url)
+        m = re.search(r"-(97[89]\d{10})(?:-\d+)?/?$", url)
         if m and url.startswith("https://scifier.com/") and valid(m[1]):
             yield m[1], url, card
 
 
 def check_uk(title, kind, isbn):
     book, offer, _ = portobello(isbn)
-    if not ENGLISH.search(book["publisher"]["name"]) or book.get(
-        "inLanguage", "en"
-    ) not in ("en", "English", "en-GB", "en-US"):
+    publisher = book.get("publisher") or {}
+    if isinstance(publisher, dict):
+        publisher = publisher.get("name", "")
+    language = book.get("inLanguage", "en")
+    if not ENGLISH.search(publisher) or language not in ("en", "English", "en-GB", "en-US"):
+        return
+    if publisher.casefold().strip() == "kodansha" and not book.get("inLanguage"):
+        return
+    published = offer.get("availabilityStarts") or book.get("datePublished")
+    if not published:
         return
     result = edition(
         title,
         book["name"],
         kind,
         isbn,
-        offer["availabilityStarts"],
+        published,
         PORT + isbn,
-        book["image"],
+        cover_image(book),
     )
     if result and book.get("description"):
         result["synopsis"] = clean_text(book["description"])
@@ -211,7 +243,7 @@ def missing_volumes(books):
 
 def discover(series):
     if series["kind"] == "anime":
-        return [], False
+        return series["books"], False
     title = series["title"]
     known = {b["isbn"]: b for b in series["books"]}
     todo = {}
@@ -264,10 +296,9 @@ def discover(series):
         try:
             if url.startswith(PORT):
                 return check_uk(title, series["kind"], isbn)
-            d = structured(page(url), "Book")
+            d = structured(page(url), "Book", isbn)
             if (
-                d["isbn"] == isbn
-                and d["bookFormat"].split("/")[-1] in PRINT
+                print_format(d["bookFormat"])
                 and d["brand"]["name"]
                 in ("Yen Press", "Yen On", "J-Novel Club", "Ize Press")
                 and d.get("inLanguage", "en") in ("en", "English", "en-GB", "en-US")
@@ -279,7 +310,7 @@ def discover(series):
                     isbn,
                     d["datePublished"],
                     url,
-                    d["image"][0],
+                    cover_image(d),
                 )
                 if result and d.get("description"):
                     result["synopsis"] = clean_text(d["description"])
@@ -295,33 +326,74 @@ def discover(series):
                 isbn = result["isbn"]
                 if isbn in known and (
                     (known[isbn].get("image") or "").startswith("/images/")
-                    or (not known[isbn]["image"] and result["date"] > today)
+                    or (known[isbn].get("image") and not result["image"])
                 ):
                     result["image"] = known[isbn]["image"]
                 if known.get(isbn, {}).get("synopsis") and not result.get("synopsis"):
                     result["synopsis"] = known[isbn]["synopsis"]
                 known[isbn] = result
+    # A publisher listing can lack structured data while the same ISBN is
+    # still catalogued by the UK bookshop.
+    def retry_isbn(isbn):
+        try:
+            return check_uk(title, series["kind"], isbn)
+        except Exception:
+            return None
+
+    unmatched = [code for code, url in todo.items() if code not in known and url.startswith(HUK)]
+    with ThreadPoolExecutor(3) as pool:
+        for book in pool.map(retry_isbn, unmatched):
+            if book:
+                known[book["isbn"]] = book
+
     # Broad searches can rank older editions below newer books and adaptations.
-    # Retry a bounded batch per refresh and still require an exact UK print match.
-    gaps = list(missing_volumes(known.values()))
-    for kind in ("novel", "manga"):
-        missing = [n for fmt, n in gaps if fmt == kind]
-        for number in missing[:8]:
+    # Search by number with and without "Vol." (Kodansha uses bare numbers).
+    # Keep each request independent so one failure cannot skip later numbers.
+    def recover(gap):
+        kind, number = gap
+        tried = set()
+        for query in (f"{title} Vol. {number}", f"{title} {number}"):
             try:
-                for isbn, _, card in scifier(f"{title} Vol. {number}", first_page=True):
-                    if isbn in known or normalize(title) not in normalize(card.get_text(" ", strip=True)):
+                for isbn, _, card in scifier(query, first_page=True):
+                    if isbn in known or isbn in tried:
                         continue
+                    text = card.get_text(" ", strip=True)
+                    if normalize(title) not in normalize(text):
+                        continue
+                    tried.add(isbn)
                     try:
                         book = check_uk(title, kind, isbn)
-                    except Exception as exc:
-                        errors.append(str(exc))
+                    except Exception:
                         continue
                     if book and book["kind"] == kind and book["n"] == str(number):
-                        known[isbn] = book
-                        break
-            except Exception as exc:
-                errors.append(str(exc))
-                break
+                        return book
+            except Exception:
+                continue
+        # Publisher search can find out-of-stock titles absent from shop results.
+        try:
+            for base, name, isbn, url in hachette(f"{title} Vol. {number}", first_page=True):
+                if normalize(base) != normalize(title) or isbn in known:
+                    continue
+                match = NUMBERED.fullmatch(name.strip())
+                if not match or match[2] != str(number):
+                    continue
+                book = load((isbn, url)) or retry_isbn(isbn)
+                if book and book["kind"] == kind and book["n"] == str(number):
+                    return book
+        except Exception as exc:
+            errors.append(str(exc))
+
+    gaps = list(missing_volumes(known.values()))
+    # Bound work for very long series, rotating through unresolved numbers.
+    if len(gaps) > 32:
+        start = int(series.get("gapOffset", 0)) % len(gaps)
+        series["gapOffset"] = (start + 32) % len(gaps)
+        gaps = (gaps[start:] + gaps[:start])[:32]
+    with ThreadPoolExecutor(3) as pool:
+        recovered = list(pool.map(recover, gaps))
+    for book in recovered:
+        if book:
+            known[book["isbn"]] = book
     if any(missing_volumes(known.values())):
         errors.append("Earlier volumes unverified")
     return sorted(
