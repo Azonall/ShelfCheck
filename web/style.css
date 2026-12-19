@@ -1404,3 +1404,16 @@ button.status:hover { text-decoration: underline; }
 .cast summary:hover { color: var(--lav); }
 .cast img { width: 90px; height: 90px; border-radius: 50%; margin-bottom: 8px; }
 .cast p { margin-top: 8px; font-size: 13px; }
+
+.version {
+  margin-top: 22px;
+  border-top: 1px solid var(--edge);
+}
+.version h3 span { color: var(--lav); }
+#versionStatus {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+#versionStatus svg { color: #62dcb0; }

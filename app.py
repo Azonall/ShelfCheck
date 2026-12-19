@@ -21,6 +21,26 @@ from store import Store
 
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
+VERSION = (ROOT / "VERSION").read_text().strip()
+VERSION_URL = "https://raw.githubusercontent.com/Azonall/ShelfCheck/main/VERSION"
+
+
+def version_number(value):
+    if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:[.](?:0|[1-9][0-9]*)){2}", value):
+        raise ValueError("Invalid ShelfCheck version")
+    return tuple(map(int, value.split(".")))
+
+
+def check_version():
+    try:
+        with sources.urlopen(VERSION_URL, timeout=5) as response:
+            latest = response.read(128).decode("ascii").strip()
+        newer = version_number(latest) > version_number(VERSION)
+        return dict(current=VERSION, latest=latest, newer=newer)
+    except (OSError, ValueError):
+        return dict(current=VERSION, latest=None)
+
+
 DATA = Path(os.getenv("DATA_DIR", ROOT / "data"))
 LOCK = threading.RLock()
 refreshing = threading.Lock()
@@ -40,6 +60,7 @@ def snapshot():
     with LOCK:
         return copy.deepcopy(
             dict(
+                version=VERSION,
                 series=catalog,
                 library=personal,
                 today=date.today().isoformat(),
@@ -612,6 +633,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
+        if path == "/api/version":
+            return self.send(check_version())
         if path == "/api/library":
             return self.send(snapshot())
         if path == "/api/export":

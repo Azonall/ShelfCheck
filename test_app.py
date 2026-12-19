@@ -66,6 +66,19 @@ def fixture():
     }
 
 
+class VersionTests(unittest.TestCase):
+    def test_update_status(self):
+        with patch.object(app, "VERSION", "1.9.0"), patch.object(sources, "urlopen") as fetch:
+            response = fetch.return_value.__enter__.return_value
+            for value, newer in [("1.10.0", True), ("1.9.0", False), ("1.8.9", False)]:
+                response.read.return_value = (value + "\n").encode()
+                self.assertEqual(app.check_version(), dict(current="1.9.0", latest=value, newer=newer))
+            response.read.return_value = b"not a version"
+            self.assertIsNone(app.check_version()["latest"])
+            fetch.side_effect = TimeoutError()
+            self.assertEqual(app.check_version(), dict(current="1.9.0", latest=None))
+
+
 class LibraryTests(unittest.TestCase):
     def setUp(self):
         contents = fixture()
