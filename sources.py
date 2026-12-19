@@ -149,7 +149,7 @@ def check_uk(title, kind, isbn):
         "inLanguage", "en"
     ) not in ("en", "English", "en-GB", "en-US"):
         return
-    return edition(
+    result = edition(
         title,
         book["name"],
         kind,
@@ -158,6 +158,9 @@ def check_uk(title, kind, isbn):
         PORT + isbn,
         book["image"],
     )
+    if result and book.get("description"):
+        result["synopsis"] = clean_text(book["description"])
+    return result
 
 
 def viz(title):
@@ -240,7 +243,7 @@ def discover(series):
                 in ("Yen Press", "Yen On", "J-Novel Club", "Ize Press")
                 and d.get("inLanguage", "en") in ("en", "English", "en-GB", "en-US")
             ):
-                return edition(
+                result = edition(
                     title,
                     d["name"],
                     series["kind"],
@@ -249,6 +252,9 @@ def discover(series):
                     url,
                     d["image"][0],
                 )
+                if result and d.get("description"):
+                    result["synopsis"] = clean_text(d["description"])
+                return result
         except Exception as e:
             errors.append(str(e))
 
@@ -259,10 +265,12 @@ def discover(series):
             if result:
                 isbn = result["isbn"]
                 if isbn in known and (
-                    known[isbn]["image"].startswith("/images/")
+                    (known[isbn].get("image") or "").startswith("/images/")
                     or (not known[isbn]["image"] and result["date"] > today)
                 ):
                     result["image"] = known[isbn]["image"]
+                if known.get(isbn, {}).get("synopsis") and not result.get("synopsis"):
+                    result["synopsis"] = known[isbn]["synopsis"]
                 known[isbn] = result
     return sorted(
         known.values(), key=lambda b: (b["kind"] != series["kind"], float(b["n"]))
@@ -340,10 +348,14 @@ def quotes(isbn):
                 ]
 
     def attempt(fn):
+        started = time.perf_counter()
         try:
             return fn()
         except Exception:
             return None
+
+        finally:
+            print(f"Retailer {fn.__name__}: {(time.perf_counter()-started)*1000:.0f} ms", flush=True)
 
     with ThreadPoolExecutor(3) as pool:
         rows = list(filter(None, pool.map(attempt, [sci, rare, port])))
@@ -428,6 +440,8 @@ def search_titles(query):
             for hit in hits:
                 key = search_key(hit["title"])
                 group = groups.setdefault(key, {**hit, "formats": []})
+                if hit["kind"] == "anime" and group["kind"] == "anime" and hit["format"] in ("TV", "tv"):
+                    group.update(hit)
                 if hit["kind"] not in group["formats"]:
                     group["formats"].append(hit["kind"])
                     if hit["kind"] == "novel" or group["kind"] == "anime":
@@ -505,3 +519,92 @@ def search_medium(query, medium):
     if medium == "anime" and not rows:
         return anime_prefix(query)
     return rows
+
+
+def clean_text(value):
+    return BeautifulSoup(value or "", "html.parser").get_text(" ", strip=True)
+
+
+def media_info(aid):
+    query = """query ($id:Int!) {
+      Media(id:$id,type:ANIME) {
+        id title {english romaji} coverImage {large} description status genres bannerImage averageScore
+        startDate {year month day} streamingEpisodes {title}
+        characters(perPage:12,role:MAIN) {edges {
+          node {name {full} image {medium} description(asHtml:false)}
+          voiceActors {languageV2 name {full}}
+        }}
+        recommendations(sort:RATING_DESC,perPage:10) {nodes {
+          rating mediaRecommendation {id isAdult title {english romaji} coverImage {large}}
+        }}
+        relations {edges {relationType node {
+          id type isAdult title {english romaji} format status description
+          startDate {year month day} coverImage {large}
+        }}}
+      }
+    }"""
+    req = Request("https://graphql.anilist.co",
+                  json.dumps(dict(query=query, variables=dict(id=int(aid)))).encode(),
+                  headers={"Content-Type": "application/json", "User-Agent": "ShelfCheck/1.0"})
+    with urlopen(req, timeout=8) as response:
+        return json.load(response)["data"]["Media"]
+
+
+def media_title(media):
+    return media["title"]["english"] or media["title"]["romaji"]
+
+
+def season_fields(media):
+    start = media["startDate"]
+    fields = dict(upcoming=media["status"] == "NOT_YET_RELEASED",
+                  year=start["year"] or "Announced")
+    if all(start.get(field) for field in ("year", "month", "day")):
+        fields["broadcast"] = date(start["year"], start["month"], start["day"]).isoformat()
+    if media.get("description"):
+        fields["overview"] = clean_text(media["description"])
+    return fields
+
+
+def related_anime(media):
+    for edge in media["relations"]["edges"]:
+        item = edge["node"]
+        relation = edge["relationType"]
+        if item["type"] != "ANIME" or item["isAdult"] or relation not in {
+            "SEQUEL", "PREQUEL", "SIDE_STORY", "SPIN_OFF", "SUMMARY"
+        }:
+            continue
+        fmt = item["format"]
+        if fmt == "MOVIE":
+            group = "Films"
+        elif relation == "SPIN_OFF":
+            group = "Spin-offs"
+        elif fmt in ("SPECIAL", "OVA") or relation in ("SIDE_STORY", "SUMMARY"):
+            group = "Specials"
+        else:
+            group = "Main Series"
+        yield dict(al=item["id"], title=media_title(item), group=group,
+                   image=item["coverImage"]["large"], **season_fields(item))
+
+
+def recommendations(media):
+    return [dict(title=media_title(item), image=item["coverImage"]["large"], al=item["id"])
+            for row in media["recommendations"]["nodes"]
+            if row["rating"] > 0 and (item := row["mediaRecommendation"])
+            and not item["isAdult"]][:6]
+
+
+def episode_list(kitsu):
+    if not re.fullmatch(r"[0-9]+", str(kitsu)):
+        return []
+    url = f"https://kitsu.io/api/edge/anime/{kitsu}/episodes?page[limit]=20"
+    episodes = []
+    for offset in range(0, 2000, 20):
+        page_data = json.loads(get(url + f"&page[offset]={offset}"))
+        for row in page_data["data"]:
+            attrs = row["attributes"]
+            episodes.append(dict(number=attrs["number"],
+                                 title=attrs.get("canonicalTitle"),
+                                 summary=clean_text(attrs.get("synopsis"))[:350]))
+        if not page_data.get("links", {}).get("next"):
+            break
+    return episodes

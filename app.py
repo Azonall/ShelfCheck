@@ -192,7 +192,20 @@ def search(query):
     with LOCK:
         stamp, hits = suggestions.get(key, (0, []))
     if time.monotonic() - stamp > 900 or not stamp:
-        hits = sources.search_titles(text)
+        root = ROOTS.get(sources.search_key(text))
+        try:
+            hits = sources.search_titles(text)
+        except ValueError:
+            if not root:
+                raise
+            hits = []
+        if root:
+            for h in hits:
+                if str(h.get("anilist")) == str(root[0]):
+                    h["title"] = root[1]
+        if root and not any(str(h.get("anilist")) == str(root[0]) for h in hits):
+            hits.insert(0, dict(title=root[1], anilist=str(root[0]), formats=["anime","manga"],
+                                kind="manga", format="TV", year="", image=legacy_artwork.get(f"al{root[0]}.jpg"), poster=legacy_artwork.get(f"al{root[0]}.jpg")))
         with LOCK:
             if len(suggestions) >= 100:
                 suggestions.pop(next(iter(suggestions)))
@@ -231,7 +244,7 @@ def has_season(series, hit):
     if aid and str(series.get("al")) == aid:
         return True
     return any(
-        (aid and (str(season.get("al")) == aid or f"al{aid}." in season["image"]))
+        (aid and (str(season.get("al")) == aid or f"al{aid}." in (season.get("image") or "")))
         or (hit.get("kitsu") and hit["kitsu"] == season.get("kitsu"))
         for season in series["seasons"]
     )
@@ -250,7 +263,7 @@ def quick_add(data):
     info = dict(year=hit["year"], genres=[], banner=hit.get("banner"))
     poster = None
     if anime:
-        if hit.get("anilist"):
+        if season_key and hit.get("anilist"):
             try:
                 poster, info = anime_info(hit["anilist"], data.get("dub"))
             except ValueError:
@@ -300,11 +313,20 @@ def quick_add(data):
             poster=hit["poster"],
             seasons=[poster] if poster else [],
         )
+        known_links(catalog[key])
         STORE.save_series(key, catalog[key])
         mark("following", [key], True)
         checking.add(key)
     threading.Thread(target=import_print, args=(key,), daemon=True).start()
+    threading.Thread(target=background_enrich, args=(key,), daemon=True).start()
     return {"id": key}
+
+
+def background_enrich(key):
+    try:
+        enrich(key)
+    except Exception as error:
+        print("Franchise lookup failed", error, flush=True)
 
 
 def export_library():
@@ -318,9 +340,176 @@ def import_library(payload):
         return dict(added=added, library=copy.deepcopy(personal))
 
 
+# Exact aliases for legacy libraries without provider IDs. No catalogue is seeded.
+ROOTS = {
+    "onepiece": (21, "One Piece"),
+    "alyasometimeshidesherfeelingsinrussian": (162804, "Alya Sometimes Hides Her Feelings in Russian"),
+}
+
+
+def root_id(series):
+    first = next(iter(series["seasons"]), {})
+    return series.get("al") or first.get("al") or ROOTS.get(
+        sources.search_key(series["title"]), (None,)
+    )[0]
+
+
+# Small, on-demand fallbacks for known IDs when the provider is offline.
+# Never insert a series or infer UK availability from an announcement.
+def known_links(series):
+    aid = str(root_id(series))
+    if aid == "162804":
+        entries = [(181641, "Alya Sometimes Hides Her Feelings in Russian Season 2", "Main Series")]
+        picks = ["Horimiya", "Kaguya-sama: Love Is War", "The Angel Next Door Spoils Me Rotten"]
+    elif aid == "21":
+        entries = [(459, "One Piece: The Movie", "Films"),
+                   (12859, "One Piece Film: Z", "Films"),
+                   (21267, "One Piece Film: Gold", "Films"),
+                   (141902, "One Piece Film: Red", "Films"),
+                   (16287, "One Piece: Episode of Luffy", "Specials") ]
+        picks = ["Hunter x Hunter", "Fairy Tail", "Black Clover"]
+    else:
+        return
+    if not series["seasons"]:
+        series["seasons"].append(dict(number=1, al=int(aid), image=legacy_artwork.get(f"al{aid}.jpg")))
+    for entry, title, group in entries:
+        if has_season(series, {"anilist": str(entry)}) or any(
+            f"bx{entry}-" in (v.get("image") or "") for v in series["seasons"]
+        ):
+            continue
+        number = max(v["number"] for v in series["seasons"]) + 1
+        series["seasons"].append(dict(number=number, title=title, al=entry, group=group,
+                                      image=legacy_artwork.get(f"al{entry}.jpg"),
+                                      upcoming=entry == 181641))
+    if not series.get("recommendations"):
+        series["recommendations"] = [dict(title=title) for title in picks]
+
+
+def merge_franchise(series, media):
+    seasons = series["seasons"]
+    for item in sources.related_anime(media):
+        existing = next((v for v in seasons if str(v.get("al")) == str(item["al"])
+                         or f'al{item["al"]}.' in (v.get("image") or "")
+                         or f'bx{item["al"]}-' in (v.get("image") or "")), None)
+        if existing:
+            if not item["image"]:
+                item.pop("image")
+            if item["upcoming"] and not item.get("broadcast"):
+                existing.pop("broadcast", None)
+            existing.update(item)
+        elif item["al"] != media["id"]:
+            seasons.append(dict(item, number=max((v["number"] for v in seasons), default=0)+1))
+    series["recommendations"] = sources.recommendations(media) or series.get("recommendations", [])
+    series["genres"] = media["genres"] or series.get("genres", [])
+    if media.get("bannerImage"):
+        series["banner"] = media["bannerImage"]
+    if media.get("description"):
+        series["description"] = sources.clean_text(media["description"])[:270]
+    if media.get("averageScore"):
+        series.update(alScore=media["averageScore"], al=media["id"])
+
+
+pending_metadata = set()
+
+
+def enrich(key):
+    with LOCK:
+        if key in pending_metadata:
+            return {"pending": True}
+        pending_metadata.add(key)
+    try:
+        return refresh_metadata(key)
+    finally:
+        with LOCK:
+            pending_metadata.discard(key)
+
+
+def refresh_metadata(key):
+    with LOCK:
+        series = catalog[key]
+        aid = root_id(series)
+        if time.time() - series.get("metadataAt", 0) < 86400:
+            return {"metadataAt": series["metadataAt"]}
+        title = series["title"]
+        local = copy.deepcopy(series)
+        known_links(local)
+        changed = local != series
+        if changed:
+            STORE.save_series(key, local)
+            catalog[key] = local
+    if not aid:
+        matches = [h for h in sources.search_titles(title)
+                   if sources.search_key(h["title"]) == sources.search_key(title)
+                   and h.get("anilist")]
+        if len(matches) != 1:
+            return {}
+        aid = matches[0]["anilist"]
+    try:
+        media = sources.media_info(aid)
+    except Exception:
+        return {"changed": changed}
+    with LOCK:
+        updated = copy.deepcopy(catalog[key])
+        seasons = updated["seasons"]
+        if not seasons:
+            seasons.append(dict(number=1, image=media["coverImage"]["large"]))
+        seasons[0].update(al=int(aid), **sources.season_fields(media))
+        if media["coverImage"]["large"]:
+            seasons[0]["image"] = media["coverImage"]["large"]
+        updated["al"] = int(aid)
+        merge_franchise(updated, media)
+        updated["metadataAt"] = int(time.time())
+        STORE.save_series(key, updated)
+        catalog[key] = updated
+    return {"changed": True}
+
+
+def season_detail(series, number):
+    season = next((v for v in series["seasons"] if v["number"] == number), None)
+    if not season:
+        raise ValueError("Unknown season")
+    aid = season.get("al") or (root_id(series) if number == 1 else None)
+    result = {}
+    if aid:
+        try:
+            media = sources.media_info(aid)
+            result.update(sources.season_fields(media))
+            languages = {actor["languageV2"] for edge in media["characters"]["edges"]
+                         for actor in edge["voiceActors"] if actor.get("languageV2")}
+            result["languages"] = sorted(languages - {"Japanese"})
+            result["episodes"] = [dict(title=e["title"]) for e in media["streamingEpisodes"]]
+            result["cast"] = []
+            for edge in media["characters"]["edges"]:
+                character = edge.get("node")
+                if not character:
+                    continue
+                bio = sources.clean_text(character.get("description")).split("~!")[0]
+                result["cast"].append(dict(
+                    name=character["name"]["full"], portrait=character["image"]["medium"],
+                    bio=bio[:220].rsplit(" ", 1)[0] + "…" if len(bio) > 220 else bio,
+                    voices=[dict(language=a["languageV2"], name=a["name"]["full"])
+                            for a in edge["voiceActors"] if a.get("languageV2") and a.get("name")],
+                ))
+        except Exception:
+            pass
+    if season.get("kitsu"):
+        try:
+            episodes = sources.episode_list(season["kitsu"])
+            if episodes:
+                result["episodes"] = episodes
+        except Exception:
+            pass
+    return result
+
+
 def action(path, d):
     if path == "search":
-        return search(d["query"])
+        hits = search(d["query"])
+        if d.get("seasonOf"):
+            return hits
+        exact = [h for h in hits if sources.search_key(h["title"]) == sources.search_key(d["query"])
+                 and "anime" in h["formats"]]
+        return exact[:1] or hits
     if path == "import":
         return import_library(d)
     if path == "pick":
@@ -333,10 +522,17 @@ def action(path, d):
     key = d["id"]
     if key not in catalog:
         raise ValueError("Unknown series")
-    if path == "prices":
+    if path == "franchise":
+        return enrich(key)
+    if path == "episodes":
+        return season_detail(catalog[key], d["number"])
+    if path in ("prices", "synopsis"):
         isbn = d["isbn"]
         if not any(b["isbn"] == isbn for b in catalog[key]["books"]):
             raise ValueError("Unknown ISBN")
+        if path == "synopsis":
+            book, _, _ = sources.portobello(isbn)
+            return {"synopsis": sources.clean_text(book.get("description"))}
         if time.time() - cache.get(isbn, {}).get("at", 0) > 900:
             cache[isbn] = sources.quotes(isbn)
         return cache[isbn]
@@ -376,9 +572,9 @@ def action(path, d):
     poster, meta = anime_info(aid, d.get("dub"))
     with LOCK:
         if s.get("al") == int(aid) or any(
-            t["image"] == poster["image"]
+            t.get("image") == poster["image"]
             or t.get("al") == int(aid)
-            or f"al{aid}." in t["image"]
+            or f"al{aid}." in (t.get("image") or "")
             for t in s["seasons"]
         ):
             raise ValueError("Season already added.")
