@@ -543,6 +543,13 @@ def action(path, d):
     key = d["id"]
     if key not in catalog:
         raise ValueError("Unknown series")
+    if path == "checkPrint":
+        with LOCK:
+            if key in checking or refreshing.locked():
+                return {}
+            checking.add(key)
+        threading.Thread(target=import_print, args=(key,), daemon=True).start()
+        return {}
     if path == "franchise":
         return enrich(key)
     if path == "episodes":

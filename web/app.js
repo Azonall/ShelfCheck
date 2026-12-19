@@ -102,13 +102,30 @@ function hero() {
  ${next ? `<button class="nextRelease" data-act="detail" data-isbn="${next.isbn}">${next.image ? img(next.image, '', false) : '<div class="dateIcon">' + icon('calendar-days', 28) + '</div>'}<span><small>Next UK release</small><strong>${kind(next)} Vol. ${next.n}</strong>${formatDate(next.date)}</span>${icon('chevron-right')}</button>` : ''}
  </section>`
 }
+const formats = ['novel', 'manga', 'anime']
+const enabled = new Set(formats)
+try {
+  for (const key of formats) {
+    if (localStorage.getItem('shelfcheck.' + key) === 'off') enabled.delete(key)
+  }
+} catch {}
+
+function visibleSeries(series) {
+  return {
+    ...series,
+    books: series.books.filter(b => enabled.has(b.kind)).sort((a, b) => Number(a.n) - Number(b.n)),
+    seasons: enabled.has('anime') ? series.seasons : [],
+  }
+}
+
 function toolbar() {
-  const kinds = ['all', ...new Set(s.books.map((b) => b.kind)), ...(s.seasons.length ? ['anime'] : [])]
+  const kinds = ['all', ...formats.filter(k => k === 'anime' ? s.seasons.length : s.books.some(b => b.kind === k))]
+  if (!kinds.includes(filter)) filter = 'all'
   return `<div class="toolbar"><div class="tabs">${kinds.map((k) => `<button class="${k === filter ? 'active' : ''}" data-act="filter" data-kind="${k}">${names[k]}</button>`).join('')}</div>
  <div class="tools"><button role="switch" aria-checked="${gaps}" data-act="gaps"><span class="toggle"></span>Gaps only</button>
  ${filter !== 'anime' && s.books.some((b) => !future(b)) ? `<button class="secondary" data-act="box">${icon('package', 17)}Mark box set</button>` : ''}</div></div>`
 }
-function cover(b, anime) {
+function cover(b, anime, lazy = true) {
   const done = anime ? watched(b) : owned(b)
   const upcoming = !done && (anime ? b.upcoming : future(b))
   const title = anime ? b.title || 'Season ' + b.number : 'Vol. ' + b.n
@@ -127,7 +144,7 @@ function cover(b, anime) {
   const label = anime ? title : kind(b) + ' ' + title
   return `<article class="volume ${cls}">
  <button class="poster" data-act="${anime ? 'seasonDetail' : 'detail'}" data-isbn="${val}" aria-label="Open ${esc(label)} · ${status}">
- ${img(b.image)}
+ ${img(b.image, '', lazy)}
  <span class="tick">${icon(upcoming ? 'calendar-days' : 'check', 16)}</span></button>
  <div class="caption"><strong>${esc(title)}</strong></div>
  ${upcoming ? `<div class="status">Upcoming · ${anime ? esc(b.year || 'Announced') : formatDate(b.date)}</div>` :
@@ -135,23 +152,27 @@ function cover(b, anime) {
  ${icon(done ? 'circle-check' : 'circle-dashed', 14)}${done ? status : anime ? 'Mark watched' : 'Mark owned'}</button>`}
  </article>`
 }
-function shelf(k, group) {
-  const anime = k === 'anime'
-  const all = anime ? s.seasons.filter(v => (v.group || 'Main Series') === group) : s.books.filter((b) => b.kind === k)
+function shelf(k) {
+  const all = s.books.filter(b => b.kind === k)
   if (!all.length) return ''
-  const out = all.filter((b) => (anime ? !b.upcoming : !future(b)))
-  const count = out.filter(anime ? watched : owned).length
-  const show = gaps ? out.filter((b) => (anime ? !watched(b) : !owned(b))) : all
-  const title = group ? 'Anime · ' + group : names[k]
-  return `<section class="shelf"><div class="rowhead"><h2>${icon(anime ? 'tv' : k === 'manga' ? 'library-big' : 'book-open', 22)}${title}</h2>
- <span class="count">${anime ? all.length + (all.length === 1 ? ' entry' : ' entries') + ' · ' + count + ' watched' : count + ' / ' + out.length + ' owned'}</span>
+  const out = all.filter(b => !future(b))
+  const count = out.filter(owned).length
+  const show = gaps ? out.filter(b => !owned(b)) : all
+  const title = names[k]
+  const first = all.find(b => Number(b.n) >= 1)
+  const notice = first && Number(first.n) >= 2
+    ? `<p class="searchNote">Earlier volumes haven’t been verified yet. ${state.refreshing || state.checking?.includes(id) ? 'Checking editions…' : '<button data-act="checkPrint">Check this series</button>'}</p>`
+    : ''
+  return `<section class="shelf"><div class="rowhead"><h2>${icon(k === 'manga' ? 'library-big' : 'book-open', 22)}${title}</h2>
+ <span class="count">${count} / ${out.length} owned</span>
  <div class="arrows">${btn('prev', 'chevron-left', 'Previous ' + title)}${btn('next', 'chevron-right', 'Next ' + title)}</div></div>
- <div class="strip" data-key="${group || k}">${show.map((b) => cover(b, anime)).join('') || '<small>No gaps in this row.</small>'}</div></section>`
+ <div class="strip" data-key="${k}">${show.map((b, i) => cover(b, false, i >= 8)).join('') || '<small>No gaps in this row.</small>'}</div>${notice}</section>`
 }
 function tile(key, reason = false) {
-  const a = state.series[key]
+  const a = visibleSeries(state.series[key])
   const count = a.books.filter(owned).length
-  return `<a href="#${key}" class="tile"><div class="poster">${img(coverFor(a))}</div><strong>${esc(a.title)}</strong><small>${reason ? esc(a.why) : !a.books.length && a.seasons.length ? a.seasons.length + (a.seasons.length === 1 ? ' anime entry' : ' anime entries') : count + ' / ' + a.books.filter((x) => !future(x)).length + ' owned'}</small></a>`
+  const hidden = !a.books.length && !a.seasons.length && (state.series[key].books.length || state.series[key].seasons.length)
+  return `<a href="#${key}" class="tile"><div class="poster">${img(coverFor(a))}</div><strong>${esc(a.title)}</strong><small>${hidden ? 'Formats hidden' : reason ? esc(a.why) : !a.books.length && a.seasons.length ? a.seasons.length + (a.seasons.length === 1 ? ' anime entry' : ' anime entries') : count + ' / ' + a.books.filter((x) => !future(x)).length + ' owned'}</small></a>`
 }
 function related() {
   const known = new Set(Object.values(state.series).map(a => searchKey(a.title)))
@@ -233,21 +254,34 @@ function seasonDetail(number) {
 }
 
 function printNote() {
-  if (!s.custom || s.kind === 'anime') return ''
+  if (filter === 'anime' || (!enabled.has('novel') && !enabled.has('manga')) || !s.custom || s.kind === 'anime') return ''
   if (state.checking?.includes(id)) return '<p class="searchNote">Checking UK print editions…</p>'
-  if (!s.books.length)
+  if (!state.series[id].books.length)
     return '<p class="searchNote">No UK print volumes verified yet. Followed titles are checked daily.</p>'
   return ''
 }
+function animeShelf() {
+  if (!s.seasons.length) return ''
+  const groups = ['Main Series', 'Specials', 'Films', 'Spin-offs']
+  const rows = groups.map(group => {
+    const entries = s.seasons.filter(v => (groups.includes(v.group) ? v.group : 'Main Series') === group)
+    if (!entries.length) return ''
+    const visible = gaps ? entries.filter(v => !v.upcoming && !watched(v)) : entries
+    const label = group === 'Main Series' ? 'Show' : group
+    return `<details data-group="${group}">
+      <summary>${label}<span class="count">${visible.length}</span>${icon('chevron-right')}</summary>
+      <div class="animeGrid">${visible.map(v => cover(v, true)).join('') || '<small>No gaps in this group.</small>'}</div>
+    </details>`
+  })
+  return `<section class="shelf animeGroups"><h2>${icon('tv', 22)}Anime</h2>${rows.join('')}</section>`
+}
+
 function seriesPage() {
-  const kinds = [...new Set(s.books.map((b) => b.kind)), 'anime']
-  return (
-    hero() +
-    `<div class="body">${toolbar()}${printNote()}${kinds
-      .filter((k) => filter === 'all' || k === filter)
-      .map(k => k === 'anime' ? ['Main Series','Films','Specials','Spin-offs'].map(group => shelf(k, group)).join('') : shelf(k))
-      .join('')}${related()}</div>`
-  )
+  const controls = toolbar()
+  const shelves = formats.filter(k => enabled.has(k) && (filter === 'all' || k === filter))
+    .map(k => k === 'anime' ? animeShelf() : shelf(k)).join('')
+  const hidden = !shelves && (state.series[id].books.length || state.series[id].seasons.length || !enabled.size)
+  return hero() + `<div class="body">${hidden ? '<p class="searchNote">Formats hidden. <button data-act="settings">Open Settings</button></p>' : controls + printNote() + shelves}${related()}</div>`
 }
 function library() {
   const keys = Object.keys(state.series),
@@ -260,7 +294,7 @@ function library() {
 }
 function feed() {
   const keys = state.library.following
-  const books = keys.flatMap((key) => state.series[key].books.map((b) => ({ ...b, key })))
+  const books = keys.flatMap((key) => state.series[key].books.filter(b => enabled.has(b.kind)).map((b) => ({ ...b, key })))
   const upcoming = books.filter(future).sort(byDate)
   const latest = books
     .filter((b) => !future(b))
@@ -294,17 +328,27 @@ function arrows() {
 }
 function render(reset = false) {
   const start = performance.now()
-  const positions = Object.fromEntries($$('.strip').map((el) => [el.dataset.key, el.scrollLeft]))
+  const sameSeries = id === location.hash.slice(1)
+  const expanded = sameSeries ? $$('.animeGroups details[open]').map(el => el.dataset.group) : []
+  const positions = new Map($$('.strip').map(el => [
+    el.dataset.key, { left: el.scrollLeft, first: el.querySelector('.poster')?.dataset.isbn },
+  ]))
   id = location.hash.slice(1) || 'library'
   if (!['feed', 'library'].includes(id) && !Object.hasOwn(state.series, id)) id = 'library'
-  s = state.series[id]
+  s = state.series[id] && visibleSeries(state.series[id])
   header()
   document.title = (s?.title || (id === 'feed' ? 'Release Feed' : 'My Library')) + ' · ShelfCheck'
   main.innerHTML = s ? seriesPage() : id === 'feed' ? feed() : library()
   $$('.strip').forEach((el) => {
-    if (!reset) el.scrollLeft = positions[el.dataset.key] || 0
+    const previous = positions.get(el.dataset.key)
+    if (!reset && sameSeries && previous && previous.first === el.querySelector('.poster')?.dataset.isbn) {
+      el.scrollLeft = previous.left
+    }
     el.onscroll = arrows
   })
+  for (const el of $$('.animeGroups details')) {
+    el.open = expanded.includes(el.dataset.group)
+  }
   if (reset) scrollTo(0, 0)
   arrows()
   if (s) {
@@ -321,7 +365,7 @@ function render(reset = false) {
   }
   clearTimeout(pollTimer)
   if (
-    (state.refreshing && id === 'feed') ||
+    (state.refreshing && (s || id === 'feed')) ||
     (state.checking?.length && (!s || state.checking.includes(id)))
   )
     pollTimer = setTimeout(() => load(), 2000)
@@ -766,10 +810,25 @@ document.onclick = async (e) => {
           'Series options',
           `<div class="menu"><button data-act="season">${icon('tv')}Add anime season</button><a href="#feed">${icon('calendar-days')}View UK releases</a></div>`,
         )
+      case 'formatVisibility': {
+        const on = !enabled.has(k)
+        if (on) enabled.add(k)
+        else enabled.delete(k)
+        el.setAttribute('aria-checked', String(on))
+        try {
+          localStorage.setItem('shelfcheck.' + k, on ? 'on' : 'off')
+        } catch {
+          toast('Preference applies to this session only.')
+        }
+        return render()
+      }
       case 'settings':
         dialog(
           'Settings',
-          `<p>One shared library · No login</p><h3>UK release checks</h3><p>Followed series are checked daily. Only English print editions appear in the feed.</p><div class="menu"><button data-act="refresh">${icon('refresh-cw')}Check releases now</button><a download href="/api/export">${icon('download')}Export library (JSON backup)</a><button data-act="importPick">${icon('arrow-down')}Import library from JSON</button><input type="file" id="importFile" accept="application/json,.json" hidden><button data-act="add">${icon('plus')}Add a series</button></div><p>Importing adds series and merges your follows, owned volumes and watched seasons. It never removes existing data.</p>
+          `<p>One shared library · No login</p><h3>Show formats on this device</h3>
+          <div class="formatSettings">${formats.map(key =>
+            `<button role="switch" aria-checked="${enabled.has(key)}" data-act="formatVisibility" data-kind="${key}">${names[key]}<span class="toggle"></span></button>`
+          ).join('')}</div><h3>UK release checks</h3><p>Followed series are checked daily. Only English print editions appear in the feed.</p><div class="menu"><button data-act="refresh">${icon('refresh-cw')}Check releases now</button><a download href="/api/export">${icon('download')}Export library (JSON backup)</a><button data-act="importPick">${icon('arrow-down')}Import library from JSON</button><input type="file" id="importFile" accept="application/json,.json" hidden><button data-act="add">${icon('plus')}Add a series</button></div><p>Importing adds series and merges your follows, owned volumes and watched seasons. It never removes existing data.</p>
           <section class="version">
             <h3>ShelfCheck <span>${esc(state.version)}</span></h3>
             <p id="versionStatus" role="status"></p>
@@ -787,6 +846,14 @@ document.onclick = async (e) => {
       }
       case 'importPick':
         return $('#importFile').click()
+      case 'checkPrint':
+        el.disabled = true
+        try {
+          await api('checkPrint', {id})
+          return await load()
+        } finally {
+          el.disabled = false
+        }
       case 'refresh':
         return await refresh()
       case 'box':

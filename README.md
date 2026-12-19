@@ -20,6 +20,10 @@ It is built for one household on a trusted network. There are no accounts. Every
 
 ## Using the app
 
+In **Settings → Show formats on this device**, switch Light Novels, Manga and Anime on or off. Each browser remembers its preferences. Hiding a format preserves your library records. Expand **Show**, **Specials**, **Films** or **Spin-offs** under Anime to browse available entries.
+
+If a print shelf starts after volume 1, use **Check this series** under the shelf to retry UK edition discovery. Only verified editions appear.
+
 1. **Follow a series.** Search with **/**, click **Add** on a result, and the app adds it to My Library and starts checking its UK print editions. Use **Open** for a series you already have.
 2. **Track volumes.** On a series page, use **Mark owned** beneath a released cover. Click **Owned** to mark it missing. Upcoming volumes can't be marked yet.
 3. **Fill gaps.** Turn on **Gaps only** to see what you still need. Use the tag icon on any volume to compare prices.
