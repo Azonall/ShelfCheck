@@ -10,9 +10,9 @@ It is built for one household on a trusted network. There are no accounts. Every
 
 ## What it does
 
-- **My Library:** your followed series, plus the rest of the built-in catalogue. Search or add series with **/** or **Add series**.
+- **My Library:** your followed series and saved titles. Search or add series with **/** or **Add series**.
 - **Series pages:** shelves of print covers for each format (manga, light novels), with an anime shelf for seasons. Each cover shows whether you own it, it's missing, or it's upcoming.
-- **Ownership tracking:** click a cover to mark it owned or missing. **Gaps only** shows what you still need. **Mark box set** marks a range of volumes at once.
+- **Ownership tracking:** open a cover for the synopsis, edition and prices. Use the separate status button to mark it owned or missing. **Gaps only** shows what you still need. **Mark box set** marks a range of volumes at once.
 - **Anime tracking:** mark seasons as watched, and see whether each season has an English dub.
 - **Release Feed:** the latest UK print release for each followed series, plus upcoming dates. You can mark released volumes owned from here.
 - **Price comparison:** the tag icon checks a single copy's UK price across shops, with delivery where it can be confirmed.
@@ -21,14 +21,14 @@ It is built for one household on a trusted network. There are no accounts. Every
 ## Using the app
 
 1. **Follow a series.** Search with **/**, click **Add** on a result, and the app adds it to My Library and starts checking its UK print editions. Use **Open** for a series you already have.
-2. **Track volumes.** On a series page, click a released cover to mark it owned. Click it again to mark it missing. Upcoming volumes can't be marked yet.
+2. **Track volumes.** On a series page, use **Mark owned** beneath a released cover. Click **Owned** to mark it missing. Upcoming volumes can't be marked yet.
 3. **Fill gaps.** Turn on **Gaps only** to see what you still need. Use the tag icon on any volume to compare prices.
 4. **Bulk-add a box set.** Choose **Mark box set**, pick a format and a volume range, and confirm. Fractional volumes are optional.
 5. **Check releases.** Open **Release Feed** to see new and upcoming volumes for followed series. Use **Check now** to run the daily check early. If a source fails, the last saved rows remain visible.
 6. **Track anime.** Click a season to mark it watched. To add a season, use **Series options → Add anime season** and pick the matching season. Add seasons in order.
 7. **Unfollow without losing data.** Unfollowing a series keeps your ownership and watch records.
 
-Anime dub status and season assignments are curated snapshots. "Unknown" means the app hasn't verified it.
+Opening a series refreshes AniList relationships and recommendations in the background. ShelfCheck groups directly linked anime by format and keeps existing watch IDs. Recommendations only start a search. Dub languages come from credited voice roles or a saved English dub selection. A Japanese broadcast date does not establish UK availability or a dub date.
 
 ## Installing
 
@@ -101,10 +101,12 @@ Artwork belongs to its creators. Use this collection privately. [`legacy/artwork
 - Only numbered English print editions are tracked. The app doesn't use e-book dates, translate Japanese schedules or infer publication dates that aren't listed.
 - Special editions, reprints, non-numbered titles and series with several publishers may need checking against the linked source.
 - Upcoming dates can move. A new volume appears after its UK listing is detected.
-- Anime dub and episode tracking are not automatic.
+- Episode listings and cast credits depend on AniList and Kitsu coverage.
 - Price and release coverage depends on outside sites. Site changes, regional limits or rate limits can reduce it. Your local library still works offline.
 
 ## Development
+
+Browser Performance measures include `Series page`, `Volume detail`, `Season detail` and `Retailer lookup`. The first three measure synchronous rendering. The server logs individual retailer durations on price cache misses. Detail responses are cached locally in the browser for 15 minutes and displayed during refresh.
 
 Run the offline tests from the project folder:
 

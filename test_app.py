@@ -92,6 +92,70 @@ class LibraryTests(unittest.TestCase):
         self.series = contents["alya"]
         self.ids = [b["isbn"] for b in self.series["books"][:3]]
 
+    def test_franchise_add_is_idempotent_and_leaves_marks_empty(self):
+        film = dict(title="One Piece Film: Red", formats=["anime"], anilist="141902")
+        with patch.object(sources, "search_titles", return_value=[film]), patch.object(
+            app.threading, "Thread"
+        ):
+            hits = app.action("search", {"query": "One Piece"})
+            self.assertEqual([h["title"] for h in hits], ["One Piece"])
+            pick = dict(query="One Piece", title="One Piece")
+            key = app.quick_add(pick)["id"]
+            self.assertEqual(app.quick_add(pick)["id"], key)
+        series = app.catalog[key]
+        app.known_links(series)
+        ids = [v["al"] for v in series["seasons"]]
+        self.assertEqual(ids.count(141902), 1)
+        self.assertEqual(app.personal["owned"], [])
+        self.assertEqual(app.personal["watched"], [])
+        self.assertEqual(len(app.catalog), 3)
+        self.assertTrue(series["recommendations"])
+
+    def test_undated_alya_sequel_and_distinct_dates(self):
+        series = self.series
+        series.update(title="Alya Sometimes Hides Her Feelings in Russian", seasons=[])
+        with patch.object(sources, "media_info", side_effect=OSError):
+            app.enrich("alya")
+        seasons = app.catalog["alya"]["seasons"]
+        self.assertEqual([v["al"] for v in seasons], [162804, 181641])
+        self.assertTrue(seasons[1]["upcoming"])
+        with self.assertRaises(ValueError):
+            app.action("watch", dict(id="alya", number=2, on=True))
+        node = dict(id=181641, type="ANIME", format="TV", isAdult=False,
+                    status="NOT_YET_RELEASED", startDate=dict(year=None, month=None, day=None),
+                    title=dict(english="Alya Season 2"), coverImage=dict(large="poster"))
+        media = dict(id=162804, genres=[], recommendations=dict(nodes=[]),
+                     relations=dict(edges=[dict(relationType="SEQUEL", node=node),
+                                           dict(relationType="OTHER", node=dict(node, id=999))]))
+        app.merge_franchise(app.catalog["alya"], media)
+        self.assertEqual(len(seasons), 2)
+        self.assertNotIn("broadcast", seasons[1])
+        node["startDate"] = dict(year=2030, month=1, day=3)
+        app.merge_franchise(app.catalog["alya"], media)
+        self.assertEqual(seasons[1]["broadcast"], "2030-01-03")
+        self.assertNotIn("ukDate", seasons[1])
+        self.assertNotIn("dubDate", seasons[1])
+
+    def test_voice_credits_and_episode_metadata(self):
+        actors = [dict(languageV2=lang) for lang in ("Japanese", "English", "English")]
+        media = dict(status="FINISHED", startDate=dict(year=2020, month=2, day=1),
+                     characters=dict(edges=[dict(voiceActors=actors)]), streamingEpisodes=[])
+        actors[1]["name"] = {"full": "Example Actor"}
+        media["characters"]["edges"][0]["node"] = dict(
+            name=dict(full="Lead"), image=dict(medium="portrait"), description="A student."
+        )
+        self.series["seasons"][0]["kitsu"] = "12"
+        episodes = [dict(title="First", number=1, summary="An introduction")]
+        with patch.object(sources, "media_info", return_value=media), patch.object(
+            sources, "episode_list", return_value=episodes
+        ):
+            details = app.action("episodes", dict(id="alya", number=1))
+        self.assertEqual(details["languages"], ["English"])
+        self.assertEqual(details["episodes"], episodes)
+        self.assertEqual(details["cast"][0]["voices"], [
+            {"language": "English", "name": "Example Actor"}
+        ])
+
     def test_bulk_and_independent_watched(self):
         app.action("own", dict(id="alya", items=self.ids, on=True))
         app.action("watch", dict(id="alya", number=1, on=True))

@@ -1365,3 +1365,42 @@ dialog .lookup input[type='search']:focus {
     display: none;
   }
 }
+
+dialog:has(.feature) {
+  width: min(780px, 94vw);
+  max-height: 90dvh;
+  background: linear-gradient(145deg, #292439, var(--panel) 360px);
+}
+.feature {
+  display: grid;
+  grid-template-columns: minmax(90px, 29%) 1fr;
+  align-items: start;
+  gap: clamp(14px, 3vw, 28px);
+  margin: 24px 0;
+  overflow-wrap: anywhere;
+}
+.feature small, .episodes small { color: var(--lav); }
+.feature p, .episodes p { line-height: 1.65; }
+.episodes article {
+  display: grid;
+  grid-template-columns: 3em 1fr;
+  border-top: 1px solid var(--edge);
+  padding: 16px 0;
+}
+.episodes article p { margin: 6px 0 0; }
+button.status { min-height: 36px; }
+button.status:hover { text-decoration: underline; }
+.recs button { text-align: left; }
+.caption strong { overflow-wrap: anywhere; }
+.cast > div {
+  display: flex;
+  align-items: flex-start;
+  overflow-x: auto;
+  gap: 16px;
+}
+.cast details { flex: 0 0 110px; }
+.cast details[open] { flex-basis: min(280px, 75%); }
+.cast summary { list-style: none; cursor: pointer; }
+.cast summary:hover { color: var(--lav); }
+.cast img { width: 90px; height: 90px; border-radius: 50%; margin-bottom: 8px; }
+.cast p { margin-top: 8px; font-size: 13px; }
