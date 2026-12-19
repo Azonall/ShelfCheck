@@ -251,6 +251,73 @@ class LibraryTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         sources.check_uk("Test", "manga", self.ids[0])
 
+    def test_backlist_repair_from_uk_book_records_without_offers(self):
+        cases = [
+            ("A Certain Magical Index", "novel", 13),
+            ("Strike the Blood", "novel", 7),
+            ("Re:Zero Starting Life in Another World", "novel", 8),
+            ("Attack on Titan", "manga", 2),
+            ("The Quintessential Quintuplets", "manga", 3),
+        ]
+        for title, kind, first in cases:
+            with self.subTest(title=title):
+                codes = {i: isbn13(f"9780000000{i:02}") for i in range(1, first + 1)}
+                saved = book(first, kind, codes[first], "2020-01-01")
+                saved["source"] = sources.PORT + saved["isbn"]
+                series = dict(title=title, kind=kind, books=[saved], checked=9999999999)
+                self.assertTrue(app.needs_print_check(series))
+
+                def lookup(url):
+                    if url.startswith(sources.SCI):
+                        # Only the alternate query returns the older edition.
+                        if "Vol." in url:
+                            raise TimeoutError()
+                        number = int(url.split("+")[-1])
+                        return (
+                            '<article class="card"><h4 class="card-title">'
+                            f'<a href="https://scifier.com/book-{codes[number]}/">'
+                            f'{title} {number}</a></h4></article>'
+                        )
+                    code = url.removeprefix(sources.PORT)
+                    n = next(i for i in codes if codes[i] == code)
+                    name = f"{title} (light novel), Vol. {n}" if kind == "novel" else f"{title} {n}"
+                    record = {
+                        "@type": "Book", "isbn": code, "name": name,
+                        "bookFormat": "https://schema.org/Paperback",
+                        "datePublished": "2019-01-01", "inLanguage": "en",
+                        "publisher": "Yen Press" if kind == "novel" else "Kodansha",
+                    }
+                    return '<script type="application/ld+json">' + json.dumps(
+                        {"@graph": [record]}
+                    ) + '</script>'
+
+                with patch.object(sources, "hachette", return_value=[]), patch.object(
+                    sources, "get", side_effect=lookup
+                ):
+                    found, _ = sources.discover(series)
+                self.assertEqual([b["isbn"] for b in found], list(codes.values()))
+                self.assertTrue(all(b["kind"] == kind for b in found))
+                self.assertFalse(app.needs_print_check(dict(series, books=found)))
+
+    def test_partial_lookup_keeps_confirmed_volumes_and_retries_later_numbers(self):
+        series = dict(title="Test", kind="novel", books=[self.series["books"][2]])
+        card = sources.BeautifulSoup("Test", "html.parser")
+
+        def search(query, **kwargs):
+            if query.endswith("1"):
+                raise TimeoutError()
+            return [(self.ids[1], "", card)]
+
+        with (
+            patch.object(sources, "hachette", return_value=[]),
+            patch.object(sources, "page", side_effect=TimeoutError),
+            patch.object(sources, "scifier", side_effect=search),
+            patch.object(sources, "check_uk", return_value=self.series["books"][1]),
+        ):
+            found, partial = sources.discover(series)
+        self.assertTrue(partial)
+        self.assertEqual([b["n"] for b in found], ["2", "3"])
+
     def test_rezero_recovers_early_novels_without_mixing_formats(self):
         title = "Re:Zero Starting Life in Another World"
         books = [book(i, "novel", isbn13(f"9780000000{i:02}"), "2020-01-01")

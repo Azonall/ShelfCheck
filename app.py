@@ -86,18 +86,29 @@ def refresh():
                 books, partial = s["books"], True
             with LOCK:
                 catalog[key].update(
-                    books=books, partial=partial, checked=int(time.time())
+                    books=books, partial=partial, checked=int(time.time()),
+                    gapOffset=s.get("gapOffset", 0), printVersion=VERSION,
                 )
                 STORE.save_series(key, catalog[key])
     finally:
         refreshing.release()
 
 
+def needs_print_check(series):
+    if time.time() - series.get("checked", 0) > 86400:
+        return True
+    return (
+        series.get("printVersion") != VERSION
+        and series["kind"] != "anime"
+        and (not series["books"] or any(sources.missing_volumes(series["books"])))
+    )
+
+
 def schedule():
     while True:
         with LOCK:
             due = any(
-                time.time() - catalog[k].get("checked", 0) > 86400
+                needs_print_check(catalog[k])
                 for k in personal["following"]
                 if k not in checking
             )
@@ -248,7 +259,10 @@ def import_print(key):
         with LOCK:
             if series.get("provider"):
                 catalog[key]["provider"] = series["provider"]
-            catalog[key].update(books=books, partial=partial, checked=int(time.time()))
+            catalog[key].update(
+                books=books, partial=partial, checked=int(time.time()),
+                gapOffset=series.get("gapOffset", 0), printVersion=VERSION,
+            )
             STORE.save_series(key, catalog[key])
     except Exception as exc:
         print("UK print search failed", key, exc, flush=True)

@@ -1447,3 +1447,9 @@ button.status:hover { text-decoration: underline; }
   padding: 6px 0 20px;
 }
 .animeGrid small { grid-column: 1 / -1; }
+.unverified .poster {
+  border: 1px dashed #525264;
+  background: #ffffff03;
+}
+.unverified .placeholder { color: var(--muted); }
+.searchNote button { color: var(--lav); text-decoration: underline; }
