@@ -1,6 +1,8 @@
 """ShelfCheck. One local library shared by all browsers on the LAN."""
 
 import atexit
+import base64
+import hmac
 import copy
 import json
 import mimetypes
@@ -59,6 +61,21 @@ personal = STORE.load_personal()
 cache = {}
 
 
+def slot(key, kind, n):
+    return f"slot:{key}:{kind}:{n}"
+
+
+def library_view():
+    # Keep the original claim across verification, backups and source outages.
+    owned = set(personal["owned"])
+    if any(code.startswith("slot:") for code in owned):
+        for key, series in catalog.items():
+            for book in series["books"]:
+                if slot(key, book["kind"], book["n"]) in owned:
+                    owned.add(book["isbn"])
+    return {**personal, "owned": sorted(owned)}
+
+
 def snapshot():
     with LOCK:
         return copy.deepcopy(
@@ -66,8 +83,11 @@ def snapshot():
                 version=VERSION,
                 profile=providers.public(),
                 reports=STORE.reports(),
-                series=catalog,
-                library=personal,
+                series={key: dict(series, gaps=[
+                    dict(kind=k, n=str(n), slot=slot(key, k, n))
+                    for k, n in sources.shelf_gaps(series, series["books"])])
+                        for key, series in catalog.items()},
+                library=library_view(),
                 today=date.today().isoformat(),
                 refreshing=refreshing.locked(),
                 checking=list(checking),
@@ -104,8 +124,9 @@ def needs_print_check(series):
         return True
     return (
         series.get("printVersion") != VERSION
-        and series["kind"] != "anime"
-        and (not series["books"] or any(sources.missing_volumes(series["books"])))
+        and ((series["kind"] != "anime" and not series["books"])
+             or any(sources.missing_volumes(series["books"]))
+             or (not series["books"] and bool(sources.shelf_gaps(series, []))))
     )
 
 
@@ -168,8 +189,6 @@ def anime_info(aid, dub, number=1):
     desc = sources.BeautifulSoup(media["description"] or "", "html.parser").get_text(
         " ", strip=True
     )
-    if len(desc) > 270:
-        desc = desc[:270].rsplit(" ", 1)[0] + "…"
     info = dict(
         al=int(aid),
         alScore=media["averageScore"],
@@ -189,6 +208,11 @@ def add_series(data):
     if not 2 <= len(title) <= 150 or kind not in ("manga", "novel", "anime"):
         raise ValueError("Check the title and format.")
     s = dict(title=title, kind=kind, custom=True, books=[], seasons=[], genres=[])
+    if data.get("count") and kind != "anime":
+        count = int(data["count"])
+        if not 1 <= count <= 1000:
+            raise ValueError("Choose 1–1000 volumes.")
+        s["volumeCounts"] = {kind: count}
     if data.get("anilist", "").strip():
         poster, meta = anime_info(data["anilist"].strip(), data.get("dub"))
         s.update(meta, seasons=[poster])
@@ -196,6 +220,8 @@ def add_series(data):
         if not s["seasons"]:
             raise ValueError("Enter the AniList ID of the first season.")
         books, partial = [], False
+    elif s.get("volumeCounts"):
+        books, partial = [], True
     else:
         books, partial = sources.discover(s)
         if not books:
@@ -452,7 +478,7 @@ def merge_franchise(series, media):
     if media.get("bannerImage"):
         series["banner"] = media["bannerImage"]
     if media.get("description"):
-        series["description"] = sources.clean_text(media["description"])[:270]
+        series["description"] = sources.clean_text(media["description"])
     if media.get("averageScore"):
         series.update(alScore=media["averageScore"], al=media["id"])
 
@@ -602,8 +628,9 @@ def prices(isbn, force=False, include_amazon=True):
 def shopping():
     with LOCK:
         alerts = STORE.alerts()
+        owned = set(library_view()["owned"])
         current = {isbn: row for isbn, row in cache.items()
-                   if time.time() - row["at"] < 900 and isbn not in personal["owned"]}
+                   if time.time() - row["at"] < 900 and isbn not in owned}
         return dict(alerts=alerts, prices=current if providers.enabled("shops") else {},
                     tag=amazon_uk.TAG)
 
@@ -614,7 +641,7 @@ def monitor_alerts():
             alerts = STORE.alerts()
         for isbn in alerts:
             with LOCK:
-                if isbn not in STORE.alerts() or isbn in personal["owned"] or not providers.enabled("shops"):
+                if isbn not in STORE.alerts() or isbn in library_view()["owned"] or not providers.enabled("shops"):
                     continue
             try:
                 prices(isbn, include_amazon=False)
@@ -649,7 +676,7 @@ def recheck(key, request):
         series = copy.deepcopy(catalog[key])
         if "gap" in request:
             gap = tuple(request["gap"])
-            if gap not in sources.missing_volumes(series["books"]):
+            if gap not in sources.shelf_gaps(series, series["books"]):
                 raise ValueError("Unknown volume gap")
             target = f"gap-{gap[0]}-{gap[1]}"
         elif "isbn" in request:
@@ -713,7 +740,7 @@ def recheck(key, request):
                 issues.append("No enabled source returned metadata for this anime ID")
             item.update({k: v for k, v in details.items() if v or v is False})
         else:
-            if providers.enabled("uk") and series["kind"] != "anime":
+            if providers.enabled("uk") and (series["kind"] != "anime" or sources.shelf_gaps(series, series["books"])):
                 try:
                     books, partial = sources.discover(series, issues=issues)
                     series.update(books=books, partial=partial, checked=int(time.time()))
@@ -761,6 +788,29 @@ def action(path, d):
         if providers.enabled("uk") and personal["following"]:
             threading.Thread(target=refresh, daemon=True).start()
         return result
+    if path == "isbn":
+        isbn, kind = d["isbn"], d["kind"]
+        if kind not in ("manga", "novel") or not providers.enabled("uk") or not sources.valid(isbn):
+            raise ValueError("Check the ISBN and enable UK print lookups.")
+        title, book = sources.lookup_isbn(isbn, kind)
+        if book["kind"] not in providers.profile["formats"]:
+            raise ValueError("Enable this format in Settings.")
+        if d.get("confirm") != [title, book["kind"], book["n"]]:
+            return dict(title=title, book=book)
+        with LOCK:
+            matches = [k for k, item in catalog.items()
+                       if sources.normalize(item["title"]) == sources.normalize(title)]
+            if len(matches) > 1 or refreshing.locked() or checking.intersection(matches):
+                raise ValueError("Multiple matches or a check in progress. Try again later.")
+            key = matches[0] if matches else uuid4().hex[:12]
+            series = copy.deepcopy(catalog.get(key, dict(title=title, kind=book["kind"],
+                                   genres=[], books=[], seasons=[], custom=True)))
+            if not any(b["isbn"] == isbn for b in series["books"]):
+                series["books"].append(book)
+                STORE.save_series(key, series)
+                catalog[key] = series
+            mark("following", [key], True)
+            return {"id": key}
     if path == "search":
         hits = search(d["query"])
         if d.get("seasonOf"):
@@ -780,6 +830,19 @@ def action(path, d):
     key = d["id"]
     if key not in catalog:
         raise ValueError("Unknown series")
+    if path == "volume-count":
+        kind, count = d["kind"], d["count"]
+        if kind not in ("manga", "novel") or type(count) is not int or not 1 <= count <= 1000:
+            raise ValueError("Choose a print format and 1–1000 volumes")
+        with LOCK:
+            series = copy.deepcopy(catalog[key])
+            for k, n in sources.shelf_gaps(series, series["books"]):
+                if k == kind and n > count and slot(key, k, n) in personal["owned"]:
+                    raise ValueError("This would hide an owned volume")
+            series.setdefault("volumeCounts", {})[kind] = count
+            STORE.save_series(key, series)
+            catalog[key] = series
+        return {}
     if path == "recheck":
         return recheck(key, d)
     if path == "alert":
@@ -787,7 +850,7 @@ def action(path, d):
             isbn, on = d["isbn"], d["on"]
             if type(on) is not bool or not any(b["isbn"] == isbn for b in catalog[key]["books"]):
                 raise ValueError("Unknown book or invalid alert")
-            if on and (isbn in personal["owned"] or not sources.valid(isbn) or not providers.enabled("shops")):
+            if on and (isbn in library_view()["owned"] or not sources.valid(isbn) or not providers.enabled("shops")):
                 raise ValueError("Choose an unowned print ISBN and enable UK price comparison")
             STORE.set_alert(isbn, on)
             return shopping()
@@ -824,8 +887,23 @@ def action(path, d):
             on = d["on"]
             if not isinstance(on, bool):
                 raise ValueError("Choose a status")
-            if path == "follow":
-                mark("following", [key], on)
+            if path in ("remove", "restore", "follow"):
+                following = personal["following"]
+                record = dict(s)
+                if path == "remove":
+                    record["removed"] = True
+                    record["wasFollowing"] = key in following
+                    on = False
+                else:
+                    if path == "restore":
+                        on = record.get("wasFollowing", False)
+                    record.pop("removed", None)
+                    record.pop("wasFollowing", None)
+                updated = dict(personal, following=sorted(set(following) | {key}) if on
+                               else [item for item in following if item != key])
+                STORE.save_membership(key, record, updated)
+                catalog[key] = record
+                personal.update(updated)
             elif path == "watch":
                 number = d["number"]
                 if not any(
@@ -840,13 +918,18 @@ def action(path, d):
                     v["isbn"]
                     for v in s["books"]
                     if not on or v["date"] <= date.today().isoformat()
+                    or (d.get("inHand") is True and items == [v["isbn"]])
                 }
+                known.update(slot(key, k, n) for k, n in sources.shelf_gaps(s, s["books"]))
                 if not isinstance(items, list) or not items or not set(items) <= known:
                     raise ValueError("Select released print volumes.")
+                if not on:
+                    items = items + [slot(key, b["kind"], b["n"]) for b in s["books"]
+                                     if b["isbn"] in items]
                 mark("owned", items, on)
             else:
                 raise ValueError("Unknown action")
-            return copy.deepcopy(personal)
+            return copy.deepcopy(library_view())
     poster, meta = anime_info(aid, d.get("dub"))
     with LOCK:
         if s.get("al") == int(aid) or any(
@@ -888,7 +971,26 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def authenticated(self):
+        password = os.environ.get("SHELFCHECK_PASSWORD", "")
+        if not password.strip():
+            self.send_error(503, "Set SHELFCHECK_PASSWORD on the server to unlock ShelfCheck")
+            return False
+        expected = b"Basic " + base64.b64encode(("shelfcheck:" + password).encode())
+        if hmac.compare_digest(self.headers.get("Authorization", "").encode(), expected):
+            return True
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", 'Basic realm="ShelfCheck (username shelfcheck)", charset="UTF-8"')
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+        return False
+
     def do_GET(self):
+        if self.path == "/health":
+            return self.send({"ok": True})
+        if not self.authenticated():
+            return
         path = urlsplit(self.path).path
         if path == "/api/shopping":
             return self.send(shopping())
@@ -910,6 +1012,8 @@ class Handler(BaseHTTPRequestHandler):
         )
 
     def do_POST(self):
+        if not self.authenticated():
+            return
         origin = self.headers.get("Origin")
         if self.headers.get_content_type() != "application/json" or (
             origin and urlsplit(origin).netloc != self.headers.get("Host")

@@ -174,6 +174,107 @@ class LibraryTests(unittest.TestCase):
         self.series = contents["alya"]
         self.ids = [b["isbn"] for b in self.series["books"][:3]]
 
+    def test_gate_covers_browser_exports_and_mutations(self):
+        import base64
+        import http.client
+        import threading
+
+        server = app.ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+
+        def status(path, method="GET", password=None):
+            connection = http.client.HTTPConnection(*server.server_address, timeout=3)
+            headers = {}
+            if password:
+                token = base64.b64encode(f"shelfcheck:{password}".encode()).decode()
+                headers["Authorization"] = "Basic " + token
+            try:
+                connection.request(method, path, headers=headers)
+                response = connection.getresponse()
+                response.read()
+                return response.status
+            finally:
+                connection.close()
+
+        with patch.dict(os.environ, SHELFCHECK_PASSWORD=""):
+            self.assertEqual(status("/"), 503)
+            self.assertEqual(status("/health"), 200)
+        with patch.dict(os.environ, SHELFCHECK_PASSWORD="test-password"):
+            for path in ("/", "/api/library", "/api/export", "/api/shopping", "/app.js"):
+                self.assertEqual(status(path), 401)
+            self.assertEqual(status("/api/import", "POST"), 401)
+            self.assertEqual(status("/api/library", password="wrong"), 401)
+            self.assertEqual(status("/api/library", password="test-password"), 200)
+
+    def test_unverified_ownership_survives_verification(self):
+        first = self.series["books"].pop(0)
+        code = "slot:alya:novel:1"
+        app.action("watch", dict(id="alya", number=1, on=True))
+        app.action("own", dict(id="alya", items=[code, self.ids[1]], on=True))
+        self.assertIn(code, app.STORE.load_personal()["owned"])
+        self.series["books"].append(first)
+        self.assertIn(first["isbn"], app.snapshot()["library"]["owned"])
+        with self.assertRaises(ValueError):
+            app.action("alert", dict(id="alya", isbn=first["isbn"], on=True))
+        app.action("own", dict(id="alya", items=[first["isbn"]], on=False))
+        self.assertEqual(app.STORE.load_personal()["owned"], self.ids[1:2])
+        self.assertEqual(app.personal["watched"], ["alya-1"])
+
+    def test_numbered_slots_are_scoped_and_not_print_offers(self):
+        self.series.update(title="A Certain Scientific Railgun", books=[])
+        gaps = app.snapshot()["series"]["alya"]["gaps"]
+        self.assertEqual(len(gaps), 20)
+        self.assertTrue(all("isbn" not in gap for gap in gaps))
+        for value in ("slot:one:manga:2", "slot:alya:novel:1", "slot:alya:manga:21"):
+            with self.assertRaises(ValueError):
+                app.action("own", dict(id="alya", items=[value], on=True))
+        app.action("volume-count", dict(id="alya", kind="manga", count=21))
+        app.action("own", dict(id="alya", items=["slot:alya:manga:21"], on=True))
+        with self.assertRaises(ValueError):
+            app.action("volume-count", dict(id="alya", kind="manga", count=20))
+
+    def test_isbn_lookup_needs_confirmation_and_keeps_ownership_separate(self):
+        data = dict(isbn="9780316315302", kind="novel")
+        record = dict(name="Re:ZERO, Vol. 1 (Novel)", publisher="Little, Brown",
+                      datePublished="2016-07-19", image="cover")
+        with patch.object(sources, "portobello", return_value=(record, {}, False)):
+            before = set(app.catalog)
+            result = app.action("isbn", data)
+            self.assertEqual(set(app.catalog), before)
+            self.assertEqual(result["title"], "Re:ZERO")
+            added = app.action("isbn", dict(data, confirm=["Re:ZERO", "novel", "1"]))
+            self.assertIn(added["id"], app.personal["following"])
+            self.assertEqual(app.personal["owned"], [])
+
+    def test_remove_and_undo_keep_records(self):
+        app.action("own", dict(id="alya", items=self.ids, on=True))
+        app.action("watch", dict(id="alya", number=1, on=True))
+        before = app.STORE.load_personal()
+        app.action("remove", dict(id="alya", on=False))
+        self.assertTrue(app.STORE.load_catalog()["alya"]["removed"])
+        self.assertEqual(app.STORE.load_personal(), dict(before, following=[]))
+        app.action("restore", dict(id="alya", on=True))
+        self.assertEqual(app.STORE.load_personal(), before)
+
+    def test_explicit_early_copy(self):
+        self.series["books"][0]["date"] = (date.today() + timedelta(days=1)).isoformat()
+        app.action("own", dict(id="alya", items=self.ids[:1], on=True, inHand=True))
+        self.assertEqual(app.STORE.load_personal()["owned"], self.ids[:1])
+
+    def test_seraph_manga_for_anime_record(self):
+        self.series.update(title="Seraph of the End: Vampire Reign", books=[], kind="anime")
+        self.assertEqual(len(app.snapshot()["series"]["alya"]["gaps"]), 35)
+        with patch.object(sources, "book_candidates", return_value={}), patch.object(
+                sources, "hachette", return_value=[]), patch.object(
+                sources, "viz", return_value=self.ids[:1]) as viz, patch.object(
+                sources, "check_uk", return_value=book(1, "manga", self.ids[0], "2020-01-01")), patch.object(
+                sources, "scifier", return_value=[]):
+            found, _ = sources.discover(self.series)
+        viz.assert_called_once_with("Seraph of the End")
+        self.assertEqual(found[0]["kind"], "manga")
+
     def test_rezero_unverified_slot_only_checks_the_selected_volume(self):
         self.series.update(title="Re:ZERO Starting Life in Another World",
                            books=self.series["books"][1:])

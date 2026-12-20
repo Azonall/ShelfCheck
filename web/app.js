@@ -16,7 +16,7 @@ const link = (url, title) =>
 const img = (src, alt = '', lazy = true) =>
   src
     ? `<img ${lazy ? 'loading="lazy"' : ''} src="${esc(src)}" alt="${esc(alt)}">`
-    : `<span class="placeholder">${icon('book-open', 30)}Cover to come</span>`
+    : `<span class="placeholder">${icon('book-open', 30)}</span>`
 const btn = (act, name, label) =>
   `<button class="square" data-act="${act}" aria-label="${label}" title="${label}">${icon(name, 19)}</button>`
 const names = { all: 'All formats', novel: 'Light Novels', manga: 'Manga', anime: 'Anime' }
@@ -35,7 +35,7 @@ const stamp = (t) =>
     minute: '2-digit',
   })
 const future = (b) => b.date > state.today
-const owned = (b) => state.library.owned.includes(b.isbn)
+const owned = (b) => state.library.owned.includes(b.isbn || b.slot)
 const watched = (v) => state.library.watched.includes(id + '-' + v.number)
 const byDate = (a, b) => a.date.localeCompare(b.date)
 const pub = (b) => (b.source.includes('hachette') ? 'Hachette UK' : 'The Portobello Bookshop')
@@ -68,14 +68,14 @@ function toast(msg) {
   toastTimer = setTimeout(() => $('#toast').classList.remove('show'), 2600)
 }
 let shopping = {alerts: [], prices: {}, tag: ''}
-let dealFilter = 'All'
+let dealFilter = 'On deal'
 let scanning = false
 
 function checkMenu(key, target = 'series') {
   const report = state.reports[key + ':' + target]
   const lines = report ? [...report.changes, ...report.issues] : []
   return `<div class="checkMenu">
-    <button class="secondary" data-act="force" data-id="${esc(key)}" data-target="${esc(target)}">${icon('refresh-cw', 16)}Force recheck</button>
+    <button class="secondary" data-act="force" data-id="${esc(key)}" data-target="${esc(target)}">${icon('refresh-cw', 16)}Check again</button>
     <div role="status">${report ? `<small>Checked ${stamp(report.at)}</small>
       <p>${report.changes.length ? 'Updated' : 'No changes'}${report.issues.length ? ' · Some checks incomplete' : ''}</p>
       ${lines.map(line => `<small>${esc(line)}</small>`).join('')}` : '<small>No manual check yet</small>'}</div></div>`
@@ -99,6 +99,10 @@ async function forceCheck(button) {
     await load(false, true)
     if (!button.isConnected || !modal.open) return
     button.parentElement.outerHTML = checkMenu(key, target)
+    if (payload.gap) {
+      const found = s.books.find(b => b.kind === payload.gap[0] && Number(b.n) === payload.gap[1])
+      if (found?.isbn) detail(key, found.isbn, true)
+    }
     if (payload.isbn) detail(key, payload.isbn, true)
     else if (payload.number !== undefined && id === key) seasonDetail(payload.number, true)
   } catch (error) {
@@ -123,12 +127,14 @@ function disclosure() {
   return shopping.tag ? '<p class="disclosure">As an Amazon Associate I earn from qualifying purchases. Qualifying purchases may earn me a commission and help fund new features.</p>' : ''
 }
 
+const removed = key => state.series[key].removed && !state.library.following.includes(key)
 function missingBooks() {
   const seen = new Set()
   const books = []
   for (const [key, series] of Object.entries(state.series)) {
+    if (removed(key)) continue
     for (const book of visibleSeries(series).books) {
-      if (owned(book) || seen.has(book.isbn)) continue
+      if (!book.isbn || owned(book) || seen.has(book.isbn)) continue
       seen.add(book.isbn)
       books.push({...book, key})
     }
@@ -233,7 +239,8 @@ function hero() {
  <div class="scores">${rating}${s.alScore ? link('https://anilist.co/anime/' + s.al, `<span class="al">A<span>L</span></span> AniList <b>${esc(s.alScore)}%</b>`) : ''}</div>`
      : ''
  }
- <p>${esc(s.description || (s.kind === 'anime' ? 'Anime series' : 'English print editions · UK catalogue'))}</p>
+ ${s.description?.length > 175 ? `<p>${esc(s.description.slice(0,175).replace(/\s+\S*$/, ''))}… <button data-act="readMore">Read more</button></p>` :
+ `<p>${esc(s.description || (s.kind === 'anime' ? 'Anime series' : 'English print editions · UK catalogue'))}</p>`}
  <div class="actions"><button data-act="follow" class="primary" aria-pressed="${following}">${icon(following ? 'bookmark-check' : 'bookmark-plus', 19)}${following ? 'Following' : 'Follow series'}</button>
  ${btn('more', 'ellipsis', 'Series options')}</div>
  </div>
@@ -251,7 +258,7 @@ try {
 function visibleSeries(series) {
   return {
     ...series,
-    books: series.books.filter(b => enabled.has(b.kind)).sort((a, b) => Number(a.n) - Number(b.n)),
+    books: [...series.books, ...(series.gaps || [])].filter(b => enabled.has(b.kind)).sort((a, b) => Number(a.n) - Number(b.n)),
     seasons: enabled.has('anime') ? series.seasons : [],
   }
 }
@@ -261,7 +268,7 @@ function toolbar() {
   if (!kinds.includes(filter)) filter = 'all'
   return `<div class="toolbar"><div class="tabs">${kinds.map((k) => `<button class="${k === filter ? 'active' : ''}" data-act="filter" data-kind="${k}">${names[k]}</button>`).join('')}</div>
  <div class="tools"><button role="switch" aria-checked="${gaps}" data-act="gaps"><span class="toggle"></span>Gaps only</button>
- ${filter !== 'anime' && s.books.some((b) => !future(b)) ? `<button class="secondary" data-act="box">${icon('package', 17)}Mark box set</button>` : ''}</div></div>`
+ ${filter !== 'anime' && s.books.some((b) => !future(b)) ? `<button class="secondary" data-act="box">${icon('package', 17)}Mark several owned</button>` : ''}</div></div>`
 }
 function cover(b, anime, lazy = true) {
   const done = anime ? watched(b) : owned(b)
@@ -293,26 +300,20 @@ function cover(b, anime, lazy = true) {
 function shelf(k) {
   const all = s.books.filter(b => b.kind === k)
   if (!all.length) return ''
-  const out = all.filter(b => !future(b))
+  const out = all.filter(b => !future(b) || owned(b))
   const count = out.filter(owned).length
   const show = gaps ? out.filter(b => !owned(b)) : [...all]
-  const present = new Set(all.map(b => Number(b.n)))
-  const last = Math.max(0, ...all.map(b => Number(b.n)).filter(Number.isInteger))
-  const missing = []
-  for (let n = 1; n < Math.min(last, 1000); n++) {
-    if (!present.has(n)) missing.push({n})
-  }
-  show.push(...missing)
-  show.sort((a, b) => Number(a.n) - Number(b.n))
+  const missing = all.filter(book => book.slot)
   const title = names[k]
   const notice = missing.length
     ? `<p class="searchNote">${missing.length} UK print ${missing.length === 1 ? 'edition needs' : 'editions need'} verification. ${printCheck()}</p>`
     : ''
   const cards = show.map((book, index) => book.isbn ? cover(book, false, index >= 8) :
-    `<article class="volume unverified">
+    `<article class="volume unverified ${owned(book) ? 'done' : ''}">
       <button class="poster" data-act="gapMenu" data-kind="${k}" data-n="${book.n}"><span class="placeholder">${icon('book-open', 28)}Vol. ${book.n}</span></button>
       <div class="caption"><strong>Vol. ${book.n}</strong></div>
       <small>Edition unverified</small>
+      <button class="status" data-act="own" data-isbn="${esc(book.slot)}" aria-pressed="${owned(book)}">${owned(book) ? 'Owned' : 'Mark owned'}</button>
     </article>`)
   return `<section class="shelf"><div class="rowhead"><h2>${icon(k === 'manga' ? 'library-big' : 'book-open', 22)}${title}</h2>
  <span class="count">${count} / ${out.length} owned</span>
@@ -323,7 +324,7 @@ function tile(key, reason = false) {
   const a = visibleSeries(state.series[key])
   const count = a.books.filter(owned).length
   const hidden = !a.books.length && !a.seasons.length && (state.series[key].books.length || state.series[key].seasons.length)
-  return `<a href="#${key}" class="tile"><div class="poster">${img(coverFor(a))}</div><strong>${esc(a.title)}</strong><small>${hidden ? 'Formats hidden' : reason ? esc(a.why) : !a.books.length && a.seasons.length ? a.seasons.length + (a.seasons.length === 1 ? ' anime entry' : ' anime entries') : count + ' / ' + a.books.filter((x) => !future(x)).length + ' owned'}</small></a>`
+  return `<a href="#${key}" class="tile"><div class="poster">${img(coverFor(a))}</div><strong>${esc(a.title)}</strong><small>${hidden ? 'Formats hidden' : reason ? esc(a.why) : !a.books.length && a.seasons.length ? a.seasons.length + (a.seasons.length === 1 ? ' anime entry' : ' anime entries') : count + ' / ' + a.books.filter((x) => !future(x) || owned(x)).length + ' owned'}</small></a>`
 }
 function related() {
   const known = new Set(Object.values(state.series).map(a => searchKey(a.title)))
@@ -331,7 +332,7 @@ function related() {
   const cards = suggestions.map(a => `<button class="tile" data-act="suggestion" data-title="${esc(a.title)}">
     <div class="poster">${img(a.image)}</div><strong>${esc(a.title)}</strong><small>Find series</small></button>`)
   for (const [key, other] of Object.entries(state.series)) {
-    if (key !== id && other.genres?.some(g => s.genres?.includes(g))) cards.push(tile(key))
+    if (!removed(key) && key !== id && other.genres?.some(g => s.genres?.includes(g))) cards.push(tile(key))
   }
   return `<section class="shelf recs"><h2>${icon('sparkles', 22)}You May Also Like</h2>
     <div class="tiles">${cards.slice(0,6).join('') || '<p>No related titles available yet.</p>'}</div></section>`
@@ -443,11 +444,23 @@ function seriesPage() {
   const hidden = !shelves && (state.series[id].books.length || state.series[id].seasons.length || !enabled.size)
   return hero() + `<div class="body">${hidden ? '<p class="searchNote">Formats hidden. <button data-act="settings">Open Settings</button></p>' : controls + printNote() + shelves}${related()}</div>`
 }
+let undoKey
+let order = 'Title'
 function library() {
-  const keys = Object.keys(state.series),
-    followed = state.library.following
-  const others = keys.filter((k) => !followed.includes(k))
+  const keys = Object.keys(state.series).filter(k => !removed(k)),
+    followed = [...state.library.following]
+  const progress = key => {
+    const books = visibleSeries(state.series[key]).books.filter(b => !future(b))
+    const left = books.filter(b => !owned(b)).length
+    return left ? left / books.length : 2
+  }
+  const sort = (a,b) => order === 'Recently added' ? keys.indexOf(b) - keys.indexOf(a)
+    : (order === 'Nearly complete' && progress(a) - progress(b)) || state.series[a].title.localeCompare(state.series[b].title)
+  followed.sort(sort)
+  const others = keys.filter((k) => !followed.includes(k)).sort(sort)
   return `<div class="body subpage"><div class="rowhead"><h1>My Library</h1><button class="primary" data-act="add">${icon('plus')}Add series</button></div>
+ ${undoKey && removed(undoKey) ? `<p role="status">${esc(state.series[undoKey].title)} removed. <button class="secondary" data-act="restore">Undo</button></p>` : ''}
+ <label>Sort by <select id="sortShelf">${['Title','Recently added','Nearly complete'].map(o => `<option ${order === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
  <h2>Following <span class="count">${followed.length} series</span></h2>
  <div class="tiles">${followed.map((k) => tile(k)).join('') || '<p>Follow a series to see it here.</p>'}</div>
  ${others.length ? `<h2>More series</h2><div class="tiles">${others.map((k) => tile(k)).join('')}</div>` : ''}</div>`
@@ -457,7 +470,7 @@ function feed() {
   const books = keys.flatMap((key) => state.series[key].books.filter(b => enabled.has(b.kind)).map((b) => ({ ...b, key })))
   const upcoming = books.filter(future).sort(byDate)
   const latest = books
-    .filter((b) => !future(b))
+    .filter(b => !future(b) && Date.parse(state.today) - Date.parse(b.date) < 90 * 86400000)
     .sort(byDate)
     .reverse()
     .filter((b, i, list) => list.findIndex((x) => x.key === b.key && x.kind === b.kind) === i)
@@ -468,14 +481,14 @@ function feed() {
  <div><a href="#${b.key}">${esc(state.series[b.key].title)}</a><small>${kind(b)} Vol. ${b.n} · ${owned(b) ? 'Owned' : future(b) ? 'Upcoming' : 'Missing'}</small></div>
  <div class="releaseDate">${formatDate(b.date)}${link(b.source, pub(b))}</div>
  ${future(b) ? '' : `<button class="secondary" data-act="feedOwn" data-id="${b.key}" data-isbn="${b.isbn}">${icon(owned(b) ? 'x' : 'check', 16)}<span>${owned(b) ? 'Mark missing' : 'Mark owned'}</span></button>`}
- <button class="secondary" data-act="detail" data-id="${b.key}" data-isbn="${b.isbn}">${icon('tag', 16)}<span>${future(b) ? 'Preorder' : 'Prices'}</span></button></div>`,
+ <button class="secondary" data-act="detail" data-id="${b.key}" data-isbn="${b.isbn}">${icon('tag', 16)}<span>${future(b) ? 'Find preorder' : 'Prices'}</span></button></div>`,
       )
       .join('') || '<p>No matching English print releases.</p>'
   const latestCheck = Math.max(0, ...keys.map((k) => state.series[k].checked || 0))
   const incomplete = keys.filter((k) => state.series[k].partial)
   return `<div class="body subpage feed"><div class="rowhead"><h1>Release Feed</h1><button class="secondary" data-act="refresh" ${state.refreshing ? 'disabled' : ''}>${icon('refresh-cw', 16)}${state.refreshing ? 'Checking…' : 'Check now'}</button></div>
  <p>English print · United Kingdom · ${latestCheck ? 'Last check ' + stamp(latestCheck) : 'Checks daily'}</p>
- ${incomplete.length ? `<p class="warn">Some results may be out of date for ${incomplete.map((k) => esc(state.series[k].title)).join(', ')}.</p>` : ''}
+ ${incomplete.length ? `<p class="warn">${incomplete.length} series need rechecking. <button data-act="refresh">Check again</button></p>` : ''}
  <h2>Upcoming</h2>${rows(upcoming)}<h2>Latest releases</h2>${rows(latest)}</div>`
 }
 function arrows() {
@@ -499,6 +512,7 @@ function render(reset = false, skipMetadata = false) {
   header()
   document.title = (s?.title || (id === 'feed' ? 'Release Feed' : id === 'deals' ? 'Missing Books & Deals' : 'My Library')) + ' · ShelfCheck'
   main.innerHTML = s ? seriesPage() : id === 'feed' ? feed() : id === 'deals' ? dealsPage() : library()
+  if ($('#sortShelf')) $('#sortShelf').onchange = event => { order = event.target.value; render() }
   $$('.strip').forEach((el) => {
     const previous = positions.get(el.dataset.key)
     if (!reset && sameSeries && previous && previous.first === el.querySelector('.poster')?.dataset.isbn) {
@@ -557,8 +571,9 @@ function route() {
   modal.close()
   filter = 'all'
   gaps = false
-  if (state && state.series[location.hash.slice(1)]) render(true)
-  load(!state)
+  if (state && (!location.hash || ['library','feed','deals'].includes(location.hash.slice(1)) || Object.hasOwn(state.series, location.hash.slice(1)))) return render(true)
+  main.innerHTML = '<p class="body" role="status">Loading shelf…</p>'
+  load(true)
 }
 window.onhashchange = route
 window.onresize = arrows
@@ -577,6 +592,13 @@ setInterval(async () => {
     if (id === 'deals') {
       state = await api('library')
       if (id === 'deals') render()
+    } else if (!state.refreshing && !state.checking.length) {
+      const before = state.library
+      const latest = await api('library')
+      if (!modal.open && before === state.library) {
+        state = latest
+        render(false, true)
+      }
     } else header()
   } catch {
     if (id === 'deals') render()
@@ -591,7 +613,7 @@ const searchKey = (value) =>
     .toLowerCase()
     .replaceAll('&', 'and')
     .replace(/[^\p{L}\p{N}]/gu, '')
-const coverFor = (a) => a.books[0]?.image || a.seasons[0]?.image || a.poster
+const coverFor = (a) => a.books.find(b => b.image)?.image || a.seasons[0]?.image || a.poster
 const firstName = (k) => (k === 'novel' ? 'Light novel' : names[k])
 function seasonMatches(a, hit) {
   return (
@@ -603,15 +625,48 @@ function seasonMatches(a, hit) {
     )
   )
 }
+async function scanBook(q) {
+  const video = $('#camera')
+  const message = $('dialog [role="alert"]')
+  let stream
+  try {
+    const detector = new BarcodeDetector({formats:['ean_13']})
+    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}})
+    if (!video.isConnected || !modal.open) return
+    video.hidden = false
+    video.srcObject = stream
+    await video.play()
+    const end = Date.now() + 30000
+    while (video.isConnected && modal.open && Date.now() < end) {
+      const codes = await detector.detect(video)
+      const match = codes.find(c => /^97[89]\d{10}$/.test(c.rawValue))
+      if (match) {
+        q.value = match.rawValue
+        q.dispatchEvent(new Event('input'))
+        return
+      }
+      await new Promise(resolve => setTimeout(resolve, 200))
+    }
+    message.textContent = 'No book barcode detected. Try again or type the ISBN.'
+  } catch {
+    message.textContent = 'Camera unavailable. Use HTTPS and a browser with barcode support, or type the ISBN.'
+  } finally {
+    stream?.getTracks().forEach(track => track.stop())
+    video.hidden = true
+    video.srcObject = null
+  }
+}
+
 function search(seasonOf = null) {
   const initial = seasonOf ? state.series[seasonOf].title.slice(0, 120) : ''
   dialog(
     seasonOf ? 'Add anime season' : 'Search & add series',
-    `<div class="lookup">${icon('search', 20)}<input id="query" type="search" autocomplete="off" maxlength="120" aria-label="Series title" placeholder="Type a series name…" value="${esc(initial)}"></div>
+    `<div class="lookup">${icon('search', 20)}<input id="query" type="search" autocomplete="off" maxlength="120" aria-label="Series title" placeholder="Series title or ISBN…" value="${esc(initial)}"></div>
+    ${seasonOf ? '' : '<button class="secondary" id="barcode">Scan barcode</button><video id="camera" style="width:100%;max-height:240px" playsinline muted hidden></video>'}
     <div id="results"></div>
     <div class="pickerFooter"><small role="status"></small>
     <select id="pickDub" aria-label="Audio for new anime" title="Audio for new anime" hidden><option value="">Dub unknown</option><option value="yes">English dub</option><option value="no">Sub only</option></select>
-    <button data-act="${seasonOf ? 'manualSeason' : 'manualAdd'}">${seasonOf ? 'Use AniList ID' : 'Add manually'}</button></div>`,
+    <button data-act="${seasonOf ? 'manualSeason' : 'manualAdd'}">${seasonOf ? 'Advanced' : 'Add manually'}</button></div>`,
   )
   const q = $('#query'),
     list = $('#results'),
@@ -659,6 +714,28 @@ function search(seasonOf = null) {
       query = q.value.trim(),
       needle = searchKey(query)
     $('dialog [role="alert"]').textContent = ''
+    if (!seasonOf && /^97[89][\d -]*$/.test(query)) {
+      const isbn = query.replace(/[ -]/g, '')
+      const found = local.flatMap(([key,a]) => a.books.filter(b => b.isbn === isbn).map(b => ({
+        key, isbn, title:a.title, image:b.image, open:true, detail:kind(b) + ' Vol. ' + b.n + ' · ' + isbn
+      })))
+      paint(found, [], found.length ? '' : 'Enter the 13-digit ISBN printed on the book.')
+      if (!found.length && isbn.length === 13) {
+        list.innerHTML = '<form><label>Print format<select name="kind"><option value="manga">Manga</option><option value="novel">Light novel</option></select></label><button class="primary">Look up ISBN</button></form>'
+        list.querySelector('form').onsubmit = submit(async data => {
+          const result = await api('isbn', {...data, isbn})
+          if (!q.isConnected || current !== version || !modal.open) return
+          const {title, book} = result
+          dialog(esc(title), `<form><p>${kind(book)} Vol. ${esc(book.n)} · ISBN ${isbn}</p><button class="primary">Add to library</button></form>`)
+          $('dialog form').onsubmit = submit(async () => {
+            const added = await api('isbn', {isbn, kind:book.kind, confirm:[title,book.kind,book.n]})
+            await load()
+            if (state.series[added.id]) detail(added.id, isbn)
+          })
+        })
+      }
+      return
+    }
     const matches = seasonOf
       ? []
       : local
@@ -740,6 +817,7 @@ function search(seasonOf = null) {
   async function choose(index) {
     const row = rows[index]
     if (!row || row.present || busy) return
+    if (row.isbn) return detail(row.key, row.isbn)
     busy = true
     clearTimeout(timer)
     q.readOnly = true
@@ -758,7 +836,8 @@ function search(seasonOf = null) {
         })
         key = added.id
       } else if (!row.open) {
-        await api('follow', { id: key, on: true })
+        state.library = await api('follow', { id: key, on: true })
+        delete state.series[key].removed
       }
       if (!modal.open || !q.isConnected) {
         await load()
@@ -803,6 +882,12 @@ function search(seasonOf = null) {
       }
     }
   }
+  if ($('#barcode')) $('#barcode').onclick = async event => {
+    const button = event.currentTarget
+    button.disabled = true
+    await scanBook(q)
+    button.disabled = false
+  }
   q.oninput = lookup
   lookup()
   q.focus()
@@ -811,7 +896,7 @@ function search(seasonOf = null) {
 function box() {
   const kinds = [...new Set(s.books.filter((b) => !future(b)).map((b) => b.kind))]
   dialog(
-    'Mark box set owned',
+    'Mark several owned',
     `<form id="box"><label>Format<select name="kind">${kinds.map((k) => `<option value="${k}" ${filter === k ? 'selected' : ''}>${names[k]}</option>`).join('')}</select></label>
  <div class="pair"><label>From<select name="from"></select></label><label>To<select name="to"></select></label></div>
  <label id="bonus"><input type="checkbox" name="bonus"> Include fractional volumes</label>
@@ -848,13 +933,21 @@ function box() {
       : 'Choose a valid volume range.'
     form.querySelector('button').disabled = !list.length
   }
+  form.insertAdjacentHTML('beforeend', '<button type="button" class="secondary" id="markAll">Mark all</button>')
+  $('#markAll').onclick = () => {
+    f.from.selectedIndex = 0
+    f.to.selectedIndex = f.to.options.length - 1
+    f.bonus.checked = true
+    preview()
+    form.requestSubmit()
+  }
   f.kind.onchange = options
   form.onchange = preview
   options()
   preview()
   form.onsubmit = submit(async () => {
-    const items = selected().map((b) => b.isbn)
-    await update('own', { items, on: true }, 'Box set marked owned')
+    const items = selected().map((b) => b.isbn || b.slot)
+    await update('own', { items, on: true }, 'Volumes marked owned')
     modal.close()
   })
 }
@@ -881,7 +974,8 @@ function add(title = '') {
     'Add a series',
     `<form><label>English series title<input name="title" value="${esc(title)}" required minlength="2" maxlength="150" placeholder="e.g. Delicious in Dungeon"></label>
  <label>Primary format<select name="kind"><option value="manga">Manga</option><option value="novel">Light novels</option><option value="anime">Anime only</option></select></label>
- <label>First season AniList ID<input name="anilist" placeholder="Optional for print series" pattern="[0-9]+" inputmode="numeric"></label>
+ <label>Last print volume (optional)<input name="count" min="1" max="1000" type="number" placeholder="Create numbered spaces without a lookup"></label>
+ <details><summary>Advanced</summary><label>First season AniList ID<input name="anilist" placeholder="Optional for print series" pattern="[0-9]+" inputmode="numeric"></label></details>
  <label>English audio<select name="dub"><option value="">Unknown</option><option value="yes">English dub</option><option value="no">Sub only</option></select></label>
  <p>Looks up numbered print editions from supported UK catalogues. Use the publisher’s exact series title.</p>
  <button class="primary">Find and follow</button></form>`,
@@ -907,6 +1001,9 @@ function season() {
   })
 }
 const money = (n) => '£' + (n / 100).toFixed(2)
+function markButton(key, code) {
+  return `<button class="primary" data-act="feedOwn" data-id="${esc(key)}" data-isbn="${esc(code)}">${state.library.owned.includes(code) ? 'Mark missing' : 'Mark owned'}</button>`
+}
 function detail(key, isbn, checked = false) {
   const start = performance.now()
   const a = state.series[key],
@@ -915,7 +1012,7 @@ function detail(key, isbn, checked = false) {
     esc(a.title) + ' · ' + kind(b) + ' Vol. ' + esc(b.n),
     `<div class="feature"><div class="poster">${img(b.image,'',false)}</div><div>
     <small>UK English print · ${formatDate(b.date)}</small><p id="synopsis">${esc(b.synopsis || 'Synopsis unavailable.')}</p>
-    <p>ISBN ${isbn}</p>${link(b.source, pub(b))}</div></div><h3>Compare UK prices</h3>
+    <p>ISBN ${isbn}</p>${future(b) && !owned(b) ? '<small>Listed as upcoming. Mark owned only if you already have a copy.</small>' : ''}${markButton(key, isbn)} ${link(b.source, pub(b))}</div></div><h3>Compare UK prices</h3>
  ${checkMenu(key, 'book-' + isbn)}<div id="quotes"><p>Checking UK shops…</p></div>
  <div class="extra">Check ISBN at ${link('https://www.waterstones.com/book/' + isbn, 'Waterstones')} ${id === 'deals' ? '' : amazonButton(isbn) + disclosure()}</div>`,
   )
@@ -951,6 +1048,7 @@ function detail(key, isbn, checked = false) {
 }
 async function update(action, data, msg) {
   state.library = await api(action, { id, ...data })
+  if (action === "follow") delete state.series[id].removed
   shopping.alerts = shopping.alerts.filter(code => !state.library.owned.includes(code))
   render()
   toast(msg)
@@ -960,7 +1058,7 @@ async function refresh() {
   modal.close()
   toast('Checking UK releases…')
   if (id !== 'feed') location.hash = 'feed'
-  else load()
+  load()
 }
 const sourceOptions = [
   ['kitsu', 'Kitsu', 'Search series by title and find episode summaries.', 'all'],
@@ -1102,8 +1200,11 @@ document.onclick = async (e) => {
   const { act, isbn, kind: k } = el.dataset
   try {
     switch (act) {
-      case 'gapMenu':
-        return dialog(names[k] + ' · Vol. ' + el.dataset.n, checkMenu(id, 'gap-' + k + '-' + el.dataset.n))
+      case 'gapMenu': {
+        const gap = s.books.find(b => b.kind === k && b.n === el.dataset.n)
+        return dialog(names[k] + ' · Vol. ' + gap.n,
+          markButton(id, gap.slot) + '<p>Edition unverified. Ownership is saved by volume number.</p>' + checkMenu(id, 'gap-' + k + '-' + gap.n))
+      }
       case 'force':
         return await forceCheck(el)
       case 'scan':
@@ -1130,10 +1231,36 @@ document.onclick = async (e) => {
       case 'filter':
         filter = k
         return render()
+      case 'readMore':
+        return dialog(esc(s.title), '<p>' + esc(s.description) + '</p>')
+      case 'volumeCount':
+        dialog('Set volume count', `<form id="counts"><p>Add numbered spaces for missing editions. Verified books are always kept.</p>
+          <label>Format<select name="kind"><option value="manga">Manga</option><option value="novel">Light novels</option></select></label>
+          <label>Last volume<input required type="number" min="1" max="1000" name="count"></label>
+          <button class="primary">Save</button></form>`)
+        $('#counts').onsubmit = submit(async data => {
+          await api('volume-count', {id, kind:data.kind, count:Number(data.count)})
+          modal.close()
+          filter = 'all'
+          await load()
+        })
+        return
+      case 'remove':
+        undoKey = id
+        state.library = await api('remove', {id, on:false})
+        state.series[undoKey].removed = true
+        modal.close()
+        location.hash = 'library'
+        return
+      case 'restore':
+        state.library = await api('restore', {id:undoKey, on:true})
+        delete state.series[undoKey].removed
+        undoKey = null
+        return render()
       case 'more':
         return dialog(
           'Series options',
-          `<div class="menu"><button data-act="season">${icon('tv')}Add anime season</button><a href="#feed">${icon('calendar-days')}View UK releases</a></div>${checkMenu(id)}`,
+          `<div class="menu"><button data-act="volumeCount">Set volume count</button><button data-act="season">${icon('tv')}Add anime season</button><a href="#feed">${icon('calendar-days')}View UK releases</a><button data-act="remove">Remove from library</button></div>${checkMenu(id)}`,
         )
       case 'formatVisibility': {
         const on = !enabled.has(k)
@@ -1203,8 +1330,9 @@ document.onclick = async (e) => {
         return await detail(el.dataset.id || id, isbn)
       case 'feedOwn': {
         const on = !state.library.owned.includes(isbn)
-        state.library = await api('own', { id: el.dataset.id, items: [isbn], on })
+        state.library = await api('own', { id: el.dataset.id, items: [isbn], on, inHand:true })
         shopping.alerts = shopping.alerts.filter(code => !state.library.owned.includes(code))
+        modal.close()
         render()
         return toast(on ? 'Marked as owned' : 'Marked as missing')
       }

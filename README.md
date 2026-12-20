@@ -4,15 +4,21 @@
 
 ShelfCheck is a personal shelf tracker for English manga, light novels and anime. It shows which UK print volumes you own, which are missing, which anime seasons you have watched, and when new volumes are released. It also compares UK print prices by ISBN.
 
-It is built for one household on a trusted network. There are no accounts. Everyone who can reach the app can see and change the collection.
+## Required household login
 
-> **Keep it on a private network.** Anyone who can reach port 8092 can edit the library. Don't expose it to the internet.
+Set **SHELFCHECK_PASSWORD** to a long unique password before starting the server. Sign in with username **shelfcheck** in the browser prompt. Everyone with the password shares one shelf. Without it configured the server refuses access. Only the health probe is public.
+
+For Docker pass **-e SHELFCHECK_PASSWORD** from a securely populated environment. On Unraid set Household password (add the variable manually for existing containers). Restart after changes. The Mac launcher prompts at startup if unset. Use HTTPS with a rate-limited reverse proxy for remote access. Basic authentication requires transport encryption. Keep the backend port private.
+
+## Scanning books
+
+Use **Add series → Scan barcode** in an HTTPS or localhost browser with camera access and EAN-13 BarcodeDetector support. Frames stay on the device. Alternatively enter a 13-digit ISBN, with or without hyphens. Saved books open from the results. For new books select a format, verify the UK match and confirm before adding. Ownership is a separate action.
 
 ## What it does
 
 - **My Library:** your followed series and saved titles. Search or add series with **/** or **Add series**.
 - **Series pages:** shelves of print covers for each format (manga, light novels), with an anime shelf for seasons. Each cover shows whether you own it, it's missing, or it's upcoming.
-- **Ownership tracking:** open a cover for the synopsis, edition and prices. Use the separate status button to mark it owned or missing. **Gaps only** shows what you still need. **Mark box set** marks a range of volumes at once.
+- **Ownership tracking:** open a cover for the synopsis, edition and prices. Use the separate status button to mark it owned or missing. **Gaps only** shows what you still need. **Mark several owned** marks a range of volumes at once.
 - **Anime tracking:** mark seasons as watched, and see whether each season has an English dub.
 - **Release Feed:** the latest UK print release for each followed series, plus upcoming dates. You can mark released volumes owned from here.
 - **Price comparison:** the tag icon checks a single copy's UK price across shops, with delivery where it can be confirmed.
@@ -31,12 +37,12 @@ On first use choose Light Novels, Manga, Anime or any combination. **Settings �
 
 In **Settings → Show formats on this device**, switch Light Novels, Manga and Anime on or off. Each browser remembers its preferences. Hiding a format preserves your library records. Expand **Show**, **Specials**, **Films** or **Spin-offs** under Anime to browse available entries.
 
-When later volumes are available, gaps in the numbering appear as **Edition unverified**. These placeholders are excluded from ownership totals, box sets and release dates. Use **Check this series** beneath the shelf to retry. After a version update ShelfCheck automatically rechecks followed print series with gaps or no editions. Large gaps are checked in batches of 32 per refresh.
+When later volumes are available, gaps in the numbering appear as **Edition unverified**. These count towards the shelf total and can be marked owned individually or in bulk. Ownership follows the series, format and number when an ISBN is verified later. Unverified numbers have no prices or release dates. **Series options → Set volume count** fills in missing numbers even when no edition is known. The initial numbering hints for Railgun, Quintuplets, Highschool of the Dead and Seraph of the End are editable. **Remove from library** hides a series and preserves records. Undo immediately or search to follow again. Use **Check this series** beneath the shelf to retry. After a version update ShelfCheck automatically rechecks followed print series with gaps or no editions. Large gaps are checked in batches of 32 per refresh.
 
 1. **Follow a series.** Search with **/**, click **Add** on a result, and the app adds it to My Library and starts checking its UK print editions. Use **Open** for a series you already have.
-2. **Track volumes.** On a series page, use **Mark owned** beneath a released cover. Click **Owned** to mark it missing. Upcoming volumes can't be marked yet.
+2. **Track volumes.** On a series page, use **Mark owned** beneath a released cover. Click **Owned** to mark it missing. If you already have a book listed as upcoming, open its detail panel to mark it owned. Bulk actions skip upcoming books.
 3. **Fill gaps.** Turn on **Gaps only** to see what you still need. Use the tag icon on any volume to compare prices.
-4. **Bulk-add a box set.** Choose **Mark box set**, pick a format and a volume range, and confirm. Fractional volumes are optional.
+4. **Bulk-add a box set.** Choose **Mark several owned**, pick a format and a volume range, and confirm. Fractional volumes are optional.
 5. **Check releases.** Open **Release Feed** to see new and upcoming volumes for followed series. Use **Check now** to run the daily check early. If a source fails, the last saved rows remain visible.
 6. **Track anime.** Click a season to mark it watched. To add a season, use **Series options → Add anime season** and pick the matching season. Add seasons in order.
 7. **Unfollow without losing data.** Unfollowing a series keeps your ownership and watch records.
@@ -63,6 +69,7 @@ Requires Python 3.9 or newer. From the project folder:
 
 ```sh
 python3 -m pip install --no-compile --target vendor -r requirements.txt
+export SHELFCHECK_PASSWORD="$(python3 -c 'import getpass; print(getpass.getpass("Household password: "))')"
 python3 -B app.py
 ```
 
