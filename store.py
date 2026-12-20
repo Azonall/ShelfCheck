@@ -241,7 +241,7 @@ class Store:
     # Reads
 
     def load_catalog(self):
-        rows = self.db.execute("SELECT key, data FROM series").fetchall()
+        rows = self.db.execute("SELECT key, data FROM series ORDER BY rowid").fetchall()
         return {key: json.loads(data) for key, data in rows}
 
     def load_personal(self):
@@ -308,6 +308,11 @@ class Store:
         with self.db:
             self._write_series(key, series)
 
+    def save_membership(self, key, series, personal):
+        with self.db:
+            self._write_series(key, series)
+            self._write_personal(personal)
+
     def save_personal(self, personal):
         with self.db:
             self._write_personal(personal)
@@ -347,6 +352,11 @@ class Store:
             if not isinstance(values, list) or not all(isinstance(v, str) for v in values):
                 raise ValueError("The export has an invalid library list.")
 
+        for record in series.values():
+            counts = record.get("volumeCounts", {})
+            if not isinstance(counts, dict) or any(k not in ("novel", "manga") or
+                    type(n) is not int or not 1 <= n <= 1000 for k, n in counts.items()):
+                raise ValueError("Invalid volume counts")
         alias = {}
         for key, record in series.items():
             if key in catalog:
@@ -360,9 +370,15 @@ class Store:
             catalog[key] = series[key]
         following = [alias.get(k, k) for k in library.get("following", [])]
         watched = [remap_item(item, alias) for item in library.get("watched", [])]
+        owned = set()
+        for code in library.get("owned", []):
+            if code.startswith("slot:") and code.count(":") == 3:
+                _, key, kind, number = code.split(":")
+                code = f"slot:{alias.get(key, key)}:{kind}:{number}"
+            owned.add(code)
         merged = dict(
             following=list(dict.fromkeys(personal["following"] + following)),
-            owned=sorted(set(personal["owned"]) | set(library.get("owned", []))),
+            owned=sorted(set(personal["owned"]) | owned),
             watched=sorted(set(personal["watched"]) | set(watched)),
         )
         merged["following"] = [k for k in merged["following"] if k in catalog]

@@ -4,7 +4,7 @@ import json
 import providers
 import re
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import date
 from decimal import Decimal
 from urllib.parse import quote_plus
@@ -109,7 +109,8 @@ def portobello(isbn):
 
 def normalize(text):
     key = re.sub("[^a-z0-9]", "", text.lower())
-    return "rezero" if key == "rezerostartinglifeinanotherworld" else key
+    return {"rezerostartinglifeinanotherworld": "rezero",
+            "seraphoftheendvampirereign": "seraphoftheend"}.get(key, key)
 
 
 def edition(title, name, kind, isbn, when, url, image):
@@ -190,6 +191,22 @@ def scifier_cards(soup):
 
 def check_uk(title, kind, isbn):
     book, offer, _ = portobello(isbn)
+    return uk_record(title, kind, isbn, book, offer)
+
+
+def lookup_isbn(isbn, kind):
+    book, offer, _ = portobello(isbn)
+    name = re.sub(r"\((light novel|novel|manga)\)", "", book["name"], flags=re.I)
+    match = NUMBERED.fullmatch(name.strip())
+    if match:
+        title = match[1].strip()
+        result = uk_record(title, kind, isbn, book, offer)
+        if result and 2 <= len(title) <= 150:
+            return title, result
+    raise ValueError("No numbered English print edition verified for this ISBN.")
+
+
+def uk_record(title, kind, isbn, book, offer):
     publisher = book.get("publisher") or {}
     if isinstance(publisher, dict):
         publisher = publisher.get("name", "")
@@ -243,6 +260,22 @@ def missing_volumes(books):
                     yield kind, number
 
 
+# Lower bounds for main-series numbering, never evidence of UK availability.
+MANGA_COUNTS = {"highschoolofthedead": 7, "seraphoftheend": 35,
+                "acertainscientificrailgun": 20, "thequintessentialquintuplets": 14}
+
+
+def shelf_gaps(series, books):
+    """Numbered slots only. These never imply an ISBN, date or offer."""
+    present = {(b["kind"], int(b["n"])) for b in books if b["n"].isdigit()}
+    gaps = set(missing_volumes(books))
+    for kind in ("manga", "novel"):
+        floor = MANGA_COUNTS.get(normalize(series["title"]), 0) if kind == "manga" else 0
+        limit = series.get("volumeCounts", {}).get(kind, floor)
+        gaps.update((kind, n) for n in range(1, limit + 1) if (kind, n) not in present)
+    return sorted(gaps)
+
+
 def book_candidates(title):
     results = {}
     for name in ("google", "openlibrary", "isbndb"):
@@ -261,9 +294,15 @@ def book_candidates(title):
 
 
 def discover(series, issues=None, only_gap=None):
-    if series["kind"] == "anime" or not providers.enabled("uk"):
+    if (series["kind"] == "anime" and not shelf_gaps(series, series["books"])) or not providers.enabled("uk"):
         return series["books"], False
     title = series["title"]
+    # Anime imports and alternate subtitles can obscure the main manga.
+    if normalize(title) == "seraphoftheend":
+        title = "Seraph of the End"
+    print_kind = "manga" if normalize(title) in MANGA_COUNTS else series["kind"]
+    if print_kind == "anime":
+        print_kind = only_gap[0] if only_gap else next(iter(series.get("volumeCounts", {})), "manga")
     known = {b["isbn"]: b for b in series["books"]}
     errors = []
     candidates, todo, check = {}, {}, {}
@@ -279,7 +318,8 @@ def discover(series, issues=None, only_gap=None):
             except Exception as e:
                 errors.append(str(e))
         if provider == "viz" or (
-            series.get("custom") and not any(url.startswith(HUK) for url in todo.values()) and series["kind"] == "manga"
+            normalize(title) == "seraphoftheend" or
+            series.get("custom") and not any(url.startswith(HUK) for url in todo.values()) and print_kind == "manga"
         ):
             try:
                 for isbn in viz(title):
@@ -322,7 +362,7 @@ def discover(series, issues=None, only_gap=None):
         isbn, url = pair
         try:
             if url.startswith(PORT):
-                return check_uk(title, series["kind"], isbn)
+                return check_uk(title, print_kind, isbn)
             d = structured(page(url), "Book", isbn)
             if (
                 print_format(d["bookFormat"])
@@ -333,7 +373,7 @@ def discover(series, issues=None, only_gap=None):
                 result = edition(
                     title,
                     d["name"],
-                    series["kind"],
+                    print_kind,
                     isbn,
                     d["datePublished"],
                     url,
@@ -370,7 +410,7 @@ def discover(series, issues=None, only_gap=None):
     # still catalogued by the UK bookshop.
     def retry_isbn(isbn):
         try:
-            return check_uk(title, series["kind"], isbn)
+            return check_uk(title, print_kind, isbn)
         except Exception:
             return None
 
@@ -417,7 +457,7 @@ def discover(series, issues=None, only_gap=None):
         except Exception as exc:
             errors.append(str(exc))
 
-    gaps = [gap for gap in missing_volumes(known.values()) if gap[0] in providers.profile["formats"]]
+    gaps = [gap for gap in shelf_gaps(series, known.values()) if gap[0] in providers.profile["formats"]]
     # Bound work for very long series, rotating through unresolved numbers.
     if only_gap:
         gaps = [gap for gap in gaps if gap == only_gap]
@@ -430,11 +470,11 @@ def discover(series, issues=None, only_gap=None):
     for book in recovered:
         if book:
             known[book["isbn"]] = book
-    if not only_gap and any(missing_volumes(known.values())):
+    if not only_gap and any(shelf_gaps(series, known.values())):
         errors.append("Earlier volumes unverified")
     if issues is not None:
         issues.extend(f"Unverified {kind} vol. {n}: no matching UK print record"
-                      for kind, n in missing_volumes(known.values()) if not only_gap or (kind, n) == only_gap)
+                      for kind, n in shelf_gaps(series, known.values()) if not only_gap or (kind, n) == only_gap)
         issues.extend(f"Rejected ISBN {code}: no matching English print edition"
                       for code in todo if code not in known)
         issues.extend(errors)
@@ -448,6 +488,11 @@ def pennies(price):
     if not 0 < n < 1000000:
         raise ValueError("Invalid price")
     return n
+
+
+# Bound interactive waits independently of catalogue refresh timeouts.
+LOOKUPS = ThreadPoolExecutor(8)
+RETAILERS = ThreadPoolExecutor(9)
 
 
 def quotes(isbn):
@@ -541,11 +586,17 @@ def quotes(isbn):
         finally:
             print(f"Retailer {fn.__name__}: {(time.perf_counter()-started)*1000:.0f} ms", flush=True)
 
-    with ThreadPoolExecutor(3) as pool:
-        rows = list(filter(None, pool.map(attempt, [sci, rare, port])))
+    jobs = {RETAILERS.submit(attempt, fn): name for fn, name in
+            [(sci, "SciFier"), (rare, "Rarewaves"), (port, "Portobello")]}
+    done, pending = wait(jobs, timeout=4)
+    rows = [job.result() for job in done if job.result()]
+    for job in pending:
+        job.cancel()
+        issues.append(jobs[job] + ": timeout")
+    verified = [dict(d) for d in discounts if d["shop"] in {row[0] for row in rows}]
     return dict(
         at=int(time.time()),
-        issues=sorted(issues), discounts=discounts,
+        issues=sorted(issues), discounts=verified,
         rows=sorted(rows, key=lambda x: (x[4], x[3] is None, x[2] + (x[3] or 0))),
     )
 
@@ -623,40 +674,54 @@ def search_titles(query):
     # Prefer title search. An exact verified book also supports print-only setups.
     groups = {}
     failures = 0
-    with ThreadPoolExecutor(2) as pool:
-        formats = providers.profile["formats"]
-        media = []
-        if "anime" in formats:
-            media.append("anime")
-        if set(formats) & {"manga", "novel"}:
-            media.append("manga")
-        jobs = [pool.submit(search_medium, query, m) for m in media]
-        for job in jobs:
-            try:
-                hits = job.result()
-            except Exception:
-                failures += 1
+    formats = providers.profile["formats"]
+    media = []
+    if "anime" in formats:
+        media.append("anime")
+    if set(formats) & {"manga", "novel"}:
+        media.append("manga")
+    jobs = [LOOKUPS.submit(search_medium, query, m) for m in media]
+    done, pending = wait(jobs, timeout=3)
+    for job in pending:
+        job.cancel()
+    failures += len(pending)
+    for job in jobs:
+        if job not in done:
+            continue
+        try:
+            hits = job.result()
+        except Exception:
+            failures += 1
+            continue
+        for hit in hits:
+            if hit["kind"] not in formats:
                 continue
-            for hit in hits:
-                if hit["kind"] not in formats:
-                    continue
-                key = search_key(hit["title"])
-                group = groups.setdefault(key, {**hit, "formats": []})
-                if hit["kind"] == "anime" and group["kind"] == "anime" and hit["format"] in ("TV", "tv"):
-                    group.update(hit)
-                if hit["kind"] not in group["formats"]:
-                    group["formats"].append(hit["kind"])
-                    if hit["kind"] == "novel" or group["kind"] == "anime":
-                        group["kind"] = hit["kind"]
+            key = search_key(hit["title"])
+            group = groups.setdefault(key, {**hit, "formats": []})
+            if hit["kind"] == "anime" and group["kind"] == "anime" and hit["format"] in ("TV", "tv"):
+                group.update(hit)
+            if hit["kind"] not in group["formats"]:
+                group["formats"].append(hit["kind"])
+                if hit["kind"] == "novel" or group["kind"] == "anime":
+                    group["kind"] = hit["kind"]
     if not groups and set(formats) & {"manga", "novel"} and providers.enabled("uk"):
-        for isbn in list(book_candidates(query))[:5]:
-            try:
-                book = check_uk(query, "novel" if "novel" in formats and "manga" not in formats else "manga", isbn)
-            except Exception:
-                continue
-            if book and book["kind"] in formats:
-                return [dict(title=query, kind=book["kind"], formats=[book["kind"]],
-                             image=book["image"], poster=book["image"], year="", format=book["kind"])]
+        def fallback():
+            for isbn in list(book_candidates(query))[:5]:
+                try:
+                    book = check_uk(query, "novel" if "novel" in formats and "manga" not in formats else "manga", isbn)
+                except Exception:
+                    continue
+                if book and book["kind"] in formats:
+                    return [dict(title=query, kind=book["kind"], formats=[book["kind"]],
+                                 image=book["image"], poster=book["image"], year="", format=book["kind"])]
+        job = LOOKUPS.submit(fallback)
+        if wait([job], timeout=2).done:
+            result = job.result()
+            if result:
+                return result
+        else:
+            job.cancel()
+            raise ValueError("Book search timed out. Try again.")
     if failures == len(jobs):
         raise ValueError("Online search is unavailable. Try again in a moment.")
     needle = search_key(query)

@@ -1,6 +1,6 @@
 # ShelfCheck on Unraid
 
-Use Unraid's built-in **Docker** tab. The GitHub image includes the app and its dependencies. It contains no library data: a new install starts empty and your data lives in the data folder. With the container package set to **Public**, Unraid can install and update ShelfCheck without a GitHub account or token. Anyone on your network who can reach ShelfCheck can edit the library, so keep it on your trusted LAN.
+Use Unraid's built-in **Docker** tab. The GitHub image includes the app and its dependencies. It contains no library data: a new install starts empty and your data lives in the data folder. With the container package set to **Public**, Unraid can install and update ShelfCheck without a GitHub account or token. Set Household password (SHELFCHECK_PASSWORD) before starting. Add this variable to existing containers. Use username shelfcheck. Keep the port private and use HTTPS for remote access.
 
 **Moving from the old ZIP or Compose setup?** Stop the old stack, disable its automatic restart and back up `/mnt/user/appdata/shelfcheck/data` before continuing. Keep that data directory. The new image already contains `/app`, so leave the old app folder unmapped. Run only one instance against the library.
 
