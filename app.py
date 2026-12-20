@@ -18,6 +18,7 @@ from uuid import uuid4
 sys.path.insert(0, str(Path(__file__).resolve().parent / "vendor"))
 import sources
 import providers
+import amazon_uk
 from store import Store
 
 ROOT = Path(__file__).resolve().parent
@@ -64,6 +65,7 @@ def snapshot():
             dict(
                 version=VERSION,
                 profile=providers.public(),
+                reports=STORE.reports(),
                 series=catalog,
                 library=personal,
                 today=date.today().isoformat(),
@@ -456,13 +458,14 @@ def merge_franchise(series, media):
 
 
 pending_metadata = set()
+manual_checks = set()
 
 
 def enrich(key):
     if not providers.enabled("anilist"):
         return {}
     with LOCK:
-        if key in pending_metadata:
+        if key in pending_metadata or key in manual_checks:
             return {"pending": True}
         pending_metadata.add(key)
     try:
@@ -472,15 +475,16 @@ def enrich(key):
             pending_metadata.discard(key)
 
 
-def refresh_metadata(key):
+def refresh_metadata(key, force=False):
     with LOCK:
         series = catalog[key]
         aid = root_id(series)
-        if time.time() - series.get("metadataAt", 0) < 86400:
+        if not force and time.time() - series.get("metadataAt", 0) < 86400:
             return {"metadataAt": series["metadataAt"]}
         title = series["title"]
         local = copy.deepcopy(series)
-        known_links(local)
+        if not force:
+            known_links(local)
         changed = local != series
         if changed:
             STORE.save_series(key, local)
@@ -495,7 +499,11 @@ def refresh_metadata(key):
     try:
         media = sources.media_info(aid)
     except Exception:
+        if force:
+            raise
         return {"changed": changed}
+    if str(media.get("id")) != str(aid):
+        raise ValueError("AniList returned a different series ID")
     with LOCK:
         updated = copy.deepcopy(catalog[key])
         seasons = updated["seasons"]
@@ -509,10 +517,12 @@ def refresh_metadata(key):
         updated["metadataAt"] = int(time.time())
         STORE.save_series(key, updated)
         catalog[key] = updated
-    return {"changed": True}
+    return {"changed": True, "verified": True}
 
 
-def season_detail(series, number):
+def season_detail(series, number, issues=None):
+    if issues is None:
+        issues = []
     season = next((v for v in series["seasons"] if v["number"] == number), None)
     if not season:
         raise ValueError("Unknown season")
@@ -522,6 +532,10 @@ def season_detail(series, number):
     if aid and providers.enabled("anilist"):
         try:
             media = sources.media_info(aid)
+            if str(media.get("id", aid)) != str(aid):
+                raise ValueError("Different anime ID")
+            if media.get("coverImage", {}).get("large"):
+                result["image"] = media["coverImage"]["large"]
             mal = media.get("idMal") or mal
             result.update(sources.season_fields(media))
             languages = {actor["languageV2"] for edge in media["characters"]["edges"]
@@ -540,20 +554,202 @@ def season_detail(series, number):
                     voices=[dict(language=a["languageV2"], name=a["name"]["full"])
                             for a in edge["voiceActors"] if a.get("languageV2") and a.get("name")],
                 ))
-        except Exception:
-            pass
+        except Exception as exc:
+            issues.append(f"AniList: {exc if isinstance(exc, ValueError) else type(exc).__name__}")
     if season.get("kitsu") and providers.enabled("kitsu") and "anime" in providers.profile["formats"]:
         try:
             episodes = sources.episode_list(season["kitsu"])
             if episodes:
                 result["episodes"] = episodes
-        except Exception:
-            pass
+        except Exception as exc:
+            issues.append(f"Kitsu: {type(exc).__name__}")
     if providers.enabled("jikan") and mal and not any(e.get("summary") for e in result.get("episodes", [])):
         episodes = providers.episodes(mal)
         if episodes and len(episodes) >= len(result.get("episodes", [])):
             result["episodes"] = episodes
     return result
+
+
+price_locks = [threading.Lock() for _ in range(32)]
+
+
+def prices(isbn, force=False, include_amazon=True):
+    if not providers.enabled("shops"):
+        raise ValueError("Price checks disabled")
+    if not sources.valid(isbn):
+        raise ValueError("Invalid print ISBN")
+    with price_locks[hash(isbn) % len(price_locks)]:
+        old = cache.get(isbn, {})
+        if not force and time.time() - old.get("at", 0) < 900:
+            return old
+        result = sources.quotes(isbn)
+        issues = result.setdefault("issues", [])
+        if include_amazon and amazon_uk.configured():
+            try:
+                result["amazon"] = amazon_uk.lookup(isbn)
+                if not result["amazon"]:
+                    issues.append("Amazon UK: no exact in-stock new print offer verified")
+            except Exception as exc:
+                issues.append(f"Amazon UK: {type(exc).__name__}")
+        if result["rows"] or result.get("amazon"):
+            with LOCK:
+                cache[isbn] = result
+        else:
+            issues.append("No current price verified")
+        return result
+
+
+def shopping():
+    with LOCK:
+        alerts = STORE.alerts()
+        current = {isbn: row for isbn, row in cache.items()
+                   if time.time() - row["at"] < 900 and isbn not in personal["owned"]}
+        return dict(alerts=alerts, prices=current if providers.enabled("shops") else {},
+                    tag=amazon_uk.TAG)
+
+
+def monitor_alerts():
+    while True:
+        with LOCK:
+            alerts = STORE.alerts()
+        for isbn in alerts:
+            with LOCK:
+                if isbn not in STORE.alerts() or isbn in personal["owned"] or not providers.enabled("shops"):
+                    continue
+            try:
+                prices(isbn, include_amazon=False)
+            except Exception as exc:
+                print("Price alert check failed:", type(exc).__name__, flush=True)
+        time.sleep(600)
+
+
+def changes_before_after(old, new):
+    changes = [f"Updated {field}" for field in ("description", "genres", "recommendations", "banner")
+               if old.get(field) != new.get(field)]
+    for collection, field in (("books", "isbn"), ("seasons", "number")):
+        previous = {v[field]: v for v in old[collection]}
+        for item in new[collection]:
+            before = previous.get(item[field])
+            label = (f'{item["kind"]} vol. {item["n"]}' if field == "isbn"
+                     else item.get("title") or f'Season {item["number"]}')
+            if before is None:
+                changes.append("Added " + label)
+            elif item != before:
+                fields = sorted(k for k in item.keys() | before.keys() if item.get(k) != before.get(k))
+                changes.append(label + " · " + ", ".join(fields))
+    return changes
+
+
+def recheck(key, request):
+    isbn = request.get("isbn")
+    number = request.get("number")
+    if len({"isbn", "number", "gap"} & request.keys()) > 1:
+        raise ValueError("Choose one item")
+    with LOCK:
+        series = copy.deepcopy(catalog[key])
+        if "gap" in request:
+            gap = tuple(request["gap"])
+            if gap not in sources.missing_volumes(series["books"]):
+                raise ValueError("Unknown volume gap")
+            target = f"gap-{gap[0]}-{gap[1]}"
+        elif "isbn" in request:
+            item = next((b for b in series["books"] if b["isbn"] == isbn), None)
+            if not item or not sources.valid(isbn):
+                raise ValueError("Unknown print ISBN")
+            target = "book-" + isbn
+        elif "number" in request:
+            item = next((v for v in series["seasons"] if v["number"] == number), None)
+            if not item or type(number) is not int:
+                raise ValueError("Unknown anime entry")
+            target = f"anime-{number}"
+        else:
+            target = "series"
+        if key in checking or key in pending_metadata or refreshing.locked():
+            raise ValueError("A catalogue check is running. Try again when it finishes.")
+        checking.add(key)
+        manual_checks.add(key)
+    try:
+        issues, changes = [], []
+        original = copy.deepcopy(series)
+        if "gap" in request:
+            if providers.enabled("uk"):
+                try:
+                    series["books"], _ = sources.discover(series, issues=issues, only_gap=gap)
+                except Exception as exc:
+                    issues.append(f"Volume discovery: {type(exc).__name__}")
+            else:
+                issues.append("UK catalogues disabled")
+        elif isbn:
+            if providers.enabled("uk"):
+                try:
+                    found = sources.check_uk(series["title"], item["kind"], isbn)
+                    if not found:
+                        issues.append("UK catalogue: title, publisher, language or publication date unverified")
+                    elif any(found[k] != item[k] for k in ("isbn", "kind", "n")):
+                        issues.append("UK catalogue rejected: ISBN, format or volume number mismatch")
+                    else:
+                        item.update({k: v for k, v in found.items() if v})
+                except Exception as exc:
+                    issues.append(f"UK catalogue: {exc if isinstance(exc, ValueError) else type(exc).__name__}")
+            else:
+                issues.append("UK catalogues disabled")
+            old = cache.get(isbn, {})
+            try:
+                result = prices(isbn, force=True)
+                issues.extend(result["issues"])
+                previous_prices = {row[0]: row[2] for row in old.get("rows", [])}
+                for shop, _, value, _, unavailable in result["rows"]:
+                    if previous_prices.get(shop) != value:
+                        changes.append(f"{shop}: £{value/100:.2f}" + (" (unavailable)" if unavailable else ""))
+                if result["rows"] and old.get("rows") != result["rows"] and not changes:
+                    changes.append("Updated UK shop availability or delivery")
+                if result.get("amazon") and result["amazon"] != old.get("amazon"):
+                    changes.append("Updated Amazon UK offer")
+            except Exception as exc:
+                issues.append(f"Prices: {exc if isinstance(exc, ValueError) else type(exc).__name__}")
+        elif number is not None:
+            details = season_detail(series, number, issues)
+            if not details:
+                issues.append("No enabled source returned metadata for this anime ID")
+            item.update({k: v for k, v in details.items() if v or v is False})
+        else:
+            if providers.enabled("uk") and series["kind"] != "anime":
+                try:
+                    books, partial = sources.discover(series, issues=issues)
+                    series.update(books=books, partial=partial, checked=int(time.time()))
+                    if partial:
+                        issues.append("Some UK listings could not be confirmed")
+                except Exception as exc:
+                    issues.append(f"Print lookup: {type(exc).__name__}")
+            else:
+                issues.append("Print discovery disabled or anime-only series")
+            if providers.enabled("anilist"):
+                try:
+                    result = refresh_metadata(key, force=True)
+                    if not result.get("verified"):
+                        issues.append("Announcements: no unique anime ID or AniList unavailable")
+                except Exception as exc:
+                    issues.append(f"Announcements: {type(exc).__name__}")
+            else:
+                issues.append("AniList disabled")
+        with LOCK:
+            updated = copy.deepcopy(catalog[key])
+            if number is not None:
+                current = next(v for v in updated["seasons"] if v["number"] == number)
+                current.update(item)
+            else:
+                for field in ("books", "partial", "checked", "gapOffset"):
+                    if field in series:
+                        updated[field] = series[field]
+            changes.extend(changes_before_after(original, updated))
+            report = dict(at=int(time.time()), changes=changes, issues=sorted(set(issues)))
+            STORE.save_check(key, updated, key + ":" + target, report)
+            catalog[key] = updated
+            return report
+    finally:
+        with LOCK:
+            checking.discard(key)
+            manual_checks.discard(key)
 
 
 def action(path, d):
@@ -584,6 +780,17 @@ def action(path, d):
     key = d["id"]
     if key not in catalog:
         raise ValueError("Unknown series")
+    if path == "recheck":
+        return recheck(key, d)
+    if path == "alert":
+        with LOCK:
+            isbn, on = d["isbn"], d["on"]
+            if type(on) is not bool or not any(b["isbn"] == isbn for b in catalog[key]["books"]):
+                raise ValueError("Unknown book or invalid alert")
+            if on and (isbn in personal["owned"] or not sources.valid(isbn) or not providers.enabled("shops")):
+                raise ValueError("Choose an unowned print ISBN and enable UK price comparison")
+            STORE.set_alert(isbn, on)
+            return shopping()
     if path == "checkPrint":
         if not providers.enabled("uk"):
             raise ValueError("Enable UK print catalogues in your profile.")
@@ -606,11 +813,7 @@ def action(path, d):
                 return {}
             book, _, _ = sources.portobello(isbn)
             return {"synopsis": sources.clean_text(book.get("description"))}
-        if not providers.enabled("shops"):
-            raise ValueError("Price checks disabled")
-        if time.time() - cache.get(isbn, {}).get("at", 0) > 900:
-            cache[isbn] = sources.quotes(isbn)
-        return cache[isbn]
+        return prices(isbn)
     with LOCK:
         s = catalog[key]
         if path == "season":
@@ -687,6 +890,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
+        if path == "/api/shopping":
+            return self.send(shopping())
         if path == "/api/version":
             return self.send(check_version())
         if path == "/api/library":
@@ -734,4 +939,5 @@ if __name__ == "__main__":
         (os.getenv("BIND", "127.0.0.1"), int(os.getenv("PORT", "8092"))), Handler
     )
     threading.Thread(target=schedule, daemon=True).start()
+    threading.Thread(target=monitor_alerts, daemon=True).start()
     server.serve_forever()

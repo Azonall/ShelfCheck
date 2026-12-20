@@ -174,6 +174,166 @@ class LibraryTests(unittest.TestCase):
         self.series = contents["alya"]
         self.ids = [b["isbn"] for b in self.series["books"][:3]]
 
+    def test_rezero_unverified_slot_only_checks_the_selected_volume(self):
+        self.series.update(title="Re:ZERO Starting Life in Another World",
+                           books=self.series["books"][1:])
+        code = "9780316315302"
+        book_data = dict(name="Re:ZERO, Vol. 1 (Novel)", publisher="Little, Brown & Company",
+                         image="cover", isbn=code, bookFormat="Paperback")
+        with (
+            patch.object(sources, "book_candidates") as search,
+            patch.object(sources, "portobello", return_value=(
+                book_data, dict(availabilityStarts="2016-07-19"), False
+            )) as lookup,
+        ):
+            report = app.action("recheck", dict(id="alya", gap=["novel", 1]))
+        lookup.assert_called_once_with(code)
+        search.assert_not_called()
+        self.assertEqual(app.catalog["alya"]["books"][0]["isbn"], code)
+        self.assertEqual(report["changes"], ["Added novel vol. 1"])
+        self.assertEqual(report["issues"], [])
+
+    def test_recheck_rejects_different_print_format(self):
+        old = copy.deepcopy(self.series)
+        wrong = dict(old["books"][0], kind="manga")
+        with (
+            patch.object(sources, "check_uk", return_value=wrong),
+            patch.object(sources, "quotes", side_effect=TimeoutError),
+        ):
+            result = app.action("recheck", dict(id="alya", isbn=self.ids[0]))
+        self.assertEqual(app.catalog["alya"], old)
+        self.assertIn("mismatch", " ".join(result["issues"]))
+
+    def test_stale_offers_and_owned_books_excluded_from_shopping(self):
+        app.cache[self.ids[0]] = dict(at=1, discounts=[dict(price=500, before=900)])
+        app.cache[self.ids[1]] = dict(at=9999999999, discounts=[])
+        self.assertEqual(list(app.shopping()["prices"]), self.ids[1:2])
+        app.action("own", dict(id="alya", items=self.ids, on=True))
+        self.assertEqual(app.shopping()["prices"], {})
+
+    def test_force_book_only_bypasses_its_cache_and_preserves_marks(self):
+        isbn = "9780316315302"
+        self.series.update(title="Re:ZERO Starting Life in Another World")
+        self.series["books"][0]["isbn"] = isbn
+        app.action("own", dict(id="alya", items=[isbn], on=True))
+        app.action("watch", dict(id="alya", number=1, on=True))
+        before = copy.deepcopy(app.personal)
+        app.cache.update({code: dict(at=9999999999, rows=[]) for code in (isbn, self.ids[1])})
+        record = dict(name="Re:ZERO, Vol. 1 (Novel)", publisher=dict(name="Little, Brown & Company"),
+                      image="cover", isbn=isbn, bookFormat="Paperback")
+        with (
+            patch.object(sources, "portobello", return_value=(record, dict(availabilityStarts="2016-07-19"), False)),
+            patch.object(sources, "discover") as discover,
+            patch.object(sources, "media_info") as media,
+            patch.object(sources, "quotes", return_value=dict(at=123, rows=[["Shop", "", 820, 0, False]])) as quotes,
+            patch.object(app.amazon_uk, "configured", return_value=False),
+        ):
+            report = app.action("recheck", dict(id="alya", isbn=isbn))
+        quotes.assert_called_once_with(isbn)
+        discover.assert_not_called()
+        media.assert_not_called()
+        self.assertEqual(app.cache[self.ids[1]]["at"], 9999999999)
+        self.assertEqual(app.STORE.load_catalog()["alya"]["books"][0]["date"], "2016-07-19")
+        self.assertTrue(report["changes"])
+        self.assertEqual(app.STORE.load_personal(), before)
+        self.assertEqual(app.personal, before)
+
+    def test_failed_item_recheck_preserves_saved_data_and_prices(self):
+        old = copy.deepcopy(self.series)
+        code = self.ids[0]
+        app.cache[code] = dict(at=100, rows=[["Shop", "", 1000, 0, False]])
+        with (
+            patch.object(sources, "check_uk", side_effect=TimeoutError),
+            patch.object(sources, "quotes", side_effect=OSError),
+        ):
+            result = app.action("recheck", dict(id="alya", isbn=code))
+        self.assertEqual(app.STORE.load_catalog()["alya"], old)
+        self.assertEqual(app.cache[code]["at"], 100)
+        self.assertEqual(len(result["issues"]), 2)
+        self.assertEqual(app.STORE.reports()["alya:book-" + code], result)
+        with self.assertRaises(ValueError):
+            app.action("recheck", dict(id="alya", isbn=""))
+        with self.assertRaises(ValueError):
+            app.action("recheck", dict(id="alya", number=99))
+
+    def test_force_film_has_no_sibling_or_series_side_effects(self):
+        self.series["seasons"][0]["group"] = "Films"
+        old = copy.deepcopy(self.series["seasons"][1])
+        with (
+            patch.object(app, "season_detail", return_value=dict(overview="New synopsis")) as lookup,
+            patch.object(sources, "discover") as discover,
+        ):
+            app.action("recheck", dict(id="alya", number=1))
+        self.assertEqual(lookup.call_args.args[1], 1)
+        discover.assert_not_called()
+        self.assertEqual(app.catalog["alya"]["seasons"][1], old)
+        self.assertEqual(app.catalog["alya"]["seasons"][0]["overview"], "New synopsis")
+
+    def test_series_recheck_bypasses_daily_cache_and_adds_announcements(self):
+        self.series.update(al=1001, metadataAt=9999999999)
+        other = copy.deepcopy(app.catalog["one"])
+        addition = book(4, "novel", isbn13("978000000014"), "2030-01-01")
+        media = dict(id=1001, startDate=dict(year=None), coverImage=dict(large="img"),
+                     status="FINISHED", genres=[], recommendations=dict(nodes=[]),
+                     relations=dict(edges=[dict(relationType="SEQUEL", node=dict(
+                         type="ANIME", isAdult=False, format="TV", title=dict(english="New season"),
+                         id=999, startDate=dict(year=None), status="NOT_YET_RELEASED",
+                         coverImage=dict(large="img")))]))
+        with (
+            patch.object(sources, "discover", return_value=(self.series["books"] + [addition], False)),
+            patch.object(sources, "media_info", return_value=media) as lookup,
+        ):
+            report = app.action("recheck", dict(id="alya"))
+        lookup.assert_called_once_with(1001)
+        self.assertIn("Added New season", report["changes"])
+        self.assertIn("Added novel vol. 4", report["changes"])
+        self.assertEqual(app.catalog["one"], other)
+
+    def test_alert_opt_out_and_ownership_are_persistent(self):
+        data = dict(id="alya", isbn=self.ids[0], on=True)
+        app.action("alert", data)
+        self.assertEqual(app.STORE.alerts(), self.ids[:1])
+        app.action("alert", dict(data, on=False))
+        self.assertEqual(app.STORE.alerts(), [])
+        app.action("alert", data)
+        app.action("own", dict(id="alya", items=self.ids, on=True))
+        self.assertEqual(app.STORE.alerts(), [])
+        with self.assertRaises(ValueError):
+            app.action("alert", data)
+        app.action("own", dict(id="alya", items=self.ids, on=False))
+        self.assertEqual(app.STORE.alerts(), [])
+
+    def test_creators_api_paused_even_with_credentials(self):
+        with (
+            patch.multiple(app.amazon_uk, CLIENT_ID="test", SECRET="test", TAG="test-21"),
+            patch.object(app.amazon_uk, "post") as post,
+            patch.object(sources, "quotes", return_value=dict(rows=[], at=1)),
+        ):
+            self.assertIsNone(app.amazon_uk.lookup("9780316315302"))
+            self.assertNotIn("amazon", app.prices("9780316315302", force=True))
+            self.assertEqual(app.shopping()["tag"], "test-21")
+            post.assert_not_called()
+
+    def test_exact_amazon_uk_print_offer_and_verified_discount(self):
+        code = "9780316315302"
+        listing = dict(condition=dict(value="New"), availability=dict(type="IN_STOCK"),
+                       isBuyBoxWinner=True, price=dict(money=dict(currency="GBP", amount=8),
+                       savingBasis=dict(money=dict(currency="GBP", amount=10)),
+                       savings=dict(money=dict(currency="GBP", amount=2))))
+        info = dict(classifications=dict(binding=dict(displayValue="Paperback")),
+                    externalIds=dict(eans=dict(displayValues=[code])))
+        item = dict(asin="0316315303", detailPageURL="https://www.amazon.co.uk/dp/0316315303",
+                    itemInfo=info, offersV2=dict(listings=[listing]))
+        self.assertEqual(app.amazon_uk.match(code, item)["before"], 1000)
+        listing["price"]["savings"]["money"]["amount"] = 3
+        self.assertNotIn("before", app.amazon_uk.match(code, item))
+        self.assertIsNone(app.amazon_uk.match(self.ids[0], item))
+        info["classifications"]["binding"]["displayValue"] = "Kindle Edition"
+        self.assertIsNone(app.amazon_uk.match(code, item))
+        info["classifications"]["binding"]["displayValue"] = "Paperback"
+        listing["price"]["money"]["currency"] = "USD"
+        self.assertIsNone(app.amazon_uk.match(code, item))
+
     def test_franchise_add_is_idempotent_and_leaves_marks_empty(self):
         film = dict(title="One Piece Film: Red", formats=["anime"], anilist="141902")
         with patch.object(sources, "search_titles", return_value=[film]), patch.object(

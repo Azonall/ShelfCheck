@@ -1469,3 +1469,38 @@ dialog:has(#profile) { width: min(620px, 94vw); max-height: 92dvh; }
 #profile .credential label:has(input[type=password]) { display: grid; }
 #profile .credential a { display: inline-block; margin: 8px 0; }
 #profile .primary { margin-top: 14px; width: 100%; }
+
+.checkMenu {
+  border-block: 1px solid var(--edge);
+  margin: 16px 0;
+  padding: 14px 0;
+}
+.checkMenu small { display: block; margin-top: 6px; overflow-wrap: anywhere; }
+.checkMenu [role=status] { max-height: 180px; overflow-y: auto; }
+.checkMenu p { margin: 6px 0; }
+.deals .toolbar { flex-wrap: wrap; gap: 14px; }
+.deals .tabs { flex-wrap: wrap; }
+.deals h2 { margin-top: 30px; }
+.missingBook {
+  display: grid;
+  grid-template-columns: 68px 1fr auto;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.missingBook > button { height: 98px; overflow: hidden; border-radius: 6px; }
+.missingBook img { width: 100%; height: 100%; }
+.missingBook small { display: block; margin-top: 5px; }
+.dealActions { display: grid; gap: 12px; }
+.dealActions button[aria-pressed=true], .dealPrice strong { color: #62dcb0; }
+.dealPrice { margin-top: 7px; }
+.dealPrice s { color: var(--muted); }
+.disclosure { font-size: 13px; color: var(--muted); }
+@media (max-width: 780px) {
+  nav { gap: 16px; justify-content: space-between; }
+  nav a { white-space: nowrap; }
+  nav a svg { display: none; }
+  .missingBook { grid-template-columns: 60px 1fr; gap: 12px; }
+  .dealActions { grid-column: 1/-1; display: flex; flex-wrap: wrap; }
+}

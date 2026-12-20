@@ -2,6 +2,7 @@
 !VERSION
 !app.py
 !providers.py
+!amazon_uk.py
 !sources.py
 !store.py
 !requirements.txt

@@ -117,6 +117,18 @@ Artwork belongs to its creators. Use this collection privately. [`legacy/artwork
 - Episode listings and cast credits depend on AniList and Kitsu coverage.
 - Price and release coverage depends on outside sites. Site changes, regional limits or rate limits can reduce it. Your local library still works offline.
 
+## Force recheck
+
+Use **Series options → Force recheck** for print gaps and anime announcements. Open a volume, unverified slot, film or season for an item-only check. The latest manual report for that target lists the check time, changes and source issues. A recheck preserves ownership and watch status.
+
+## Missing Books & Deals
+
+Open **Deals** to browse unowned print editions across saved series. **Check missing prices** checks the list while the page is open. Prices expire after 15 minutes. Discount labels use a retailer's reference price for the same ISBN, before delivery. Shelf order is independent of commission.
+
+**Alert me on deals** enables an in-app alert for that ISBN. The server checks subscribed UK shop prices every ten minutes using its 15-minute cache. Look for the indicator on Deals. **Stop price alerts** or marking the book Owned removes the subscription. Alert preferences and check reports are stored in the existing SQLite settings table and excluded from library JSON exports.
+
+Amazon UK checkout uses single-book links. Without credentials the button searches by ISBN. For approved UK Associates installations, set the server environment variable `AMAZON_UK_TAG` to enable tagged links and disclosure. The Creators API integration is paused in the backend, even when credentials are present. Background alerts use non-Amazon retailers only. [Amazon Creators API eligibility](https://affiliate-program.amazon.co.uk/creatorsapi/docs/en-us/introduction)
+
 ## Application updates
 
 Settings shows the installed version and checks the public GitHub `main` branch for a newer version. **Check for updates** repeats the check. Install updates through your Docker manager or update your source checkout.
