@@ -127,7 +127,7 @@ Open **Deals** to browse unowned print editions across saved series. **Check mis
 
 **Alert me on deals** enables an in-app alert for that ISBN. The server checks subscribed UK shop prices every ten minutes using its 15-minute cache. Look for the indicator on Deals. **Stop price alerts** or marking the book Owned removes the subscription. Alert preferences and check reports are stored in the existing SQLite settings table and excluded from library JSON exports.
 
-Amazon UK checkout uses single-book links. Without credentials the button searches by ISBN. For approved UK Associates installations, set the server environment variable `AMAZON_UK_TAG` to enable tagged links and disclosure. For live offers also configure EU Creators API v3.2 credentials in `AMAZON_CLIENT_ID` and `AMAZON_CLIENT_SECRET`. Keep secrets outside the repository. Amazon prices require an exact print match, a new in-stock GBP offer and a UK product link. Background alerts use non-Amazon retailers only. [Amazon Creators API eligibility](https://affiliate-program.amazon.co.uk/creatorsapi/docs/en-us/introduction)
+Amazon UK checkout uses single-book links. Without credentials the button searches by ISBN. For approved UK Associates installations, set the server environment variable `AMAZON_UK_TAG` to enable tagged links and disclosure. The Creators API integration is paused in the backend, even when credentials are present. Background alerts use non-Amazon retailers only. [Amazon Creators API eligibility](https://affiliate-program.amazon.co.uk/creatorsapi/docs/en-us/introduction)
 
 ## Application updates
 

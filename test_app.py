@@ -303,6 +303,17 @@ class LibraryTests(unittest.TestCase):
         app.action("own", dict(id="alya", items=self.ids, on=False))
         self.assertEqual(app.STORE.alerts(), [])
 
+    def test_creators_api_paused_even_with_credentials(self):
+        with (
+            patch.multiple(app.amazon_uk, CLIENT_ID="test", SECRET="test", TAG="test-21"),
+            patch.object(app.amazon_uk, "post") as post,
+            patch.object(sources, "quotes", return_value=dict(rows=[], at=1)),
+        ):
+            self.assertIsNone(app.amazon_uk.lookup("9780316315302"))
+            self.assertNotIn("amazon", app.prices("9780316315302", force=True))
+            self.assertEqual(app.shopping()["tag"], "test-21")
+            post.assert_not_called()
+
     def test_exact_amazon_uk_print_offer_and_verified_discount(self):
         code = "9780316315302"
         listing = dict(condition=dict(value="New"), availability=dict(type="IN_STOCK"),

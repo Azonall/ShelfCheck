@@ -10,6 +10,7 @@ from urllib.request import Request
 import providers
 import sources
 
+CREATORS_API_ENABLED = False
 TAG = os.getenv("AMAZON_UK_TAG", "")
 CLIENT_ID = os.getenv("AMAZON_CLIENT_ID")
 SECRET = os.getenv("AMAZON_CLIENT_SECRET")
@@ -21,7 +22,7 @@ last_call = 0
 
 
 def configured():
-    return bool(CLIENT_ID and SECRET and TAG)
+    return CREATORS_API_ENABLED and bool(CLIENT_ID and SECRET and TAG)
 
 
 def post(url, body, **headers):
