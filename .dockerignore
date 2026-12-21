@@ -21,3 +21,7 @@ web/**
 !unraid/
 unraid/**
 !unraid/my-ShelfCheck.xml
+
+!household.py
+!web/offline/
+!web/offline/**

@@ -1504,3 +1504,11 @@ dialog:has(#profile) { width: min(620px, 94vw); max-height: 92dvh; }
   .missingBook { grid-template-columns: 60px 1fr; gap: 12px; }
   .dealActions { grid-column: 1/-1; display: flex; flex-wrap: wrap; }
 }
+
+.readerActions {display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:18px 0}
+.overviewCards {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr)); gap:16px; margin:20px 0}
+.overviewCards section {background:#ffffff08; border:1px solid #ffffff16; padding:18px; border-radius:16px; overflow-wrap:anywhere}
+.overviewCards h3 {margin:0 0 12px}
+.overviewCards a {display:block; padding:6px 0; font-size:14px}
+.overviewCards small,.readingNote {display:block; color:var(--muted); margin-top:4px}
+dialog textarea {width:100%; background:#14141e; color:inherit; padding:12px; margin-bottom:12px}

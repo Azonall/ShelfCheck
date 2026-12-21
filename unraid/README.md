@@ -76,3 +76,12 @@ To test the download without using any saved login or changing a running contain
 If this succeeds but normal pulls fail, check for expired credentials. Only run `docker logout ghcr.io` if this host does not need that login for other private GitHub images.
 
 If GitHub denies the anonymous pull, the owner can open the [ShelfCheck package](https://github.com/Azonall/ShelfCheck/pkgs/container/shelfcheck) and check **Package settings → Danger Zone → Change visibility**. [GitHub allows anonymous downloads of public container packages](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility). Making a package public is irreversible. Keep the repository private. The image exposes the bundled Python, web files and starter catalogue to anyone who downloads it. Your personal records stay in the mounted data directory.
+
+## Optional notifications in v1.4.0
+
+In Docker → ShelfCheck → Edit, add each setting below as a **Variable**. Use the exact key shown. Apply changes, then open ShelfCheck → Settings → Readers & notifications and select the channels you want. Leave both off to keep alerts in the app.
+
+- For email set `SHELFCHECK_SMTP_HOST`, `SHELFCHECK_SMTP_FROM` and `SHELFCHECK_EMAIL_TO` (one household destination). The server must support STARTTLS. `SHELFCHECK_SMTP_PORT` defaults to 587. If required set `SHELFCHECK_SMTP_USER` and `SHELFCHECK_SMTP_PASSWORD` using a provider app password. Mask the password.
+- For phone alerts install ntfy and subscribe to a new random topic on ntfy.sh. Set `SHELFCHECK_NTFY_TOPIC` to the same topic, using 16–64 letters, numbers, underscores or hyphens. Generate a long random value in a password manager. Mask this variable. Anyone who knows the topic can subscribe or publish. This third-party service receives the titles and prices. Leave disabled if that is unsuitable.
+
+The app checks about every ten minutes. Releases are for followed, unowned books due today. Deal notifications require **Alert me on deals** for that ISBN. Each channel gets each release or distinct discounted price at most once per day under normal operation. Check container logs for delivery errors. Changing readers does not change household alert preferences.

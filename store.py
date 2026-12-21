@@ -6,6 +6,7 @@ are versioned with PRAGMA user_version. A copy of the database is written to
 backups/ before any schema change or legacy import, and once a day.
 """
 
+import household
 import json
 import re
 import shutil
@@ -242,7 +243,10 @@ class Store:
 
     def load_catalog(self):
         rows = self.db.execute("SELECT key, data FROM series ORDER BY rowid").fetchall()
-        return {key: json.loads(data) for key, data in rows}
+        records = {key: json.loads(data) for key, data in rows}
+        for series in records.values():
+            self._resolve_artwork(series)
+        return records
 
     def load_personal(self):
         following = [
@@ -326,6 +330,7 @@ class Store:
             "exported_at": datetime.now().isoformat(timespec="seconds"),
             "series": catalog,
             "library": personal,
+            "household": {k: v for k, v in household.read(self).items() if k != "channels"},
         }
 
     def import_payload(self, payload, catalog, personal):
@@ -364,6 +369,7 @@ class Store:
             match = next((k for k, s in catalog.items() if same_series(s, record)), None)
             if match:
                 alias[key] = match
+        notes = household.merge_backup(self, payload.get("household", {}), alias, series)
         self.backup_database("pre-import")
         new_keys = [k for k in series if k not in catalog and k not in alias]
         for key in new_keys:
@@ -387,6 +393,8 @@ class Store:
             for key in new_keys:
                 self._write_series(key, catalog[key])
             self._write_personal(merged)
+            self.db.execute("INSERT OR REPLACE INTO settings VALUES ('household', ?)",
+                            (json.dumps(notes),))
         personal.update(merged)
         return len(new_keys)
 

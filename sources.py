@@ -399,8 +399,7 @@ def discover(series, issues=None, only_gap=None):
                 if not result.get("synopsis") and candidates.get(isbn):
                     result["synopsis"] = clean_text(candidates[isbn])
                 if isbn in known and (
-                    (known[isbn].get("image") or "").startswith("/images/")
-                    or (known[isbn].get("image") and not result["image"])
+                    known[isbn].get("image") and not result["image"]
                 ):
                     result["image"] = known[isbn]["image"]
                 if known.get(isbn, {}).get("synopsis") and not result.get("synopsis"):
