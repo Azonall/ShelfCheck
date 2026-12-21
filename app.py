@@ -19,6 +19,7 @@ from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "vendor"))
 import sources
+import household
 import providers
 import amazon_uk
 from store import Store
@@ -81,6 +82,7 @@ def snapshot():
         return copy.deepcopy(
             dict(
                 version=VERSION,
+                household=household.read(STORE), availableChannels=household.channels(),
                 profile=providers.public(),
                 reports=STORE.reports(),
                 series={key: dict(series, gaps=[
@@ -635,6 +637,29 @@ def shopping():
                     tag=amazon_uk.TAG)
 
 
+def notify_household():
+    with LOCK:
+        active = set(household.read(STORE)["channels"]) & set(household.channels())
+    for channel in active:
+        with LOCK:
+            day = date.today().isoformat()
+            key = "delivery:" + channel
+            row = STORE.db.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+            history = json.loads(row[0]) if row else {}
+            sent = set(history.get(day, []))
+            events = household.events(catalog, library_view(), shopping())
+            pending = sorted(set(events) - sent)[:15]
+        if pending:
+            try:
+                household.send(channel, "\n".join(events[item] for item in pending))
+            except Exception as exc:
+                print(channel, "delivery failed:", type(exc).__name__, flush=True)
+                continue
+            with LOCK, STORE.db:
+                STORE.db.execute("INSERT OR REPLACE INTO settings VALUES (?, ?)",
+                                 (key, json.dumps({day: sorted(sent.union(pending))})))
+
+
 def monitor_alerts():
     while True:
         with LOCK:
@@ -647,6 +672,10 @@ def monitor_alerts():
                 prices(isbn, include_amazon=False)
             except Exception as exc:
                 print("Price alert check failed:", type(exc).__name__, flush=True)
+        try:
+            notify_household()
+        except Exception as exc:
+            print("Notification failed:", type(exc).__name__, flush=True)
         time.sleep(600)
 
 
@@ -780,6 +809,12 @@ def recheck(key, request):
 
 
 def action(path, d):
+    if path == "household":
+        with LOCK:
+            return household.edit(STORE, catalog, d)
+    if path == "setup":
+        with LOCK:
+            return household.setup(STORE, catalog, personal, d)
     if path == "profile":
         with LOCK:
             result = providers.save(DATA, d)

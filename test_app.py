@@ -174,6 +174,79 @@ class LibraryTests(unittest.TestCase):
         self.series = contents["alya"]
         self.ids = [b["isbn"] for b in self.series["books"][:3]]
 
+    def test_household_readers_share_costs_but_not_status(self):
+        original = copy.deepcopy(app.personal)
+        record = dict(volume=["alya", "novel", "1"], paid=795, reader="Alex",
+                      status="Wanted", cover="https://example.org/cover.jpg")
+        app.action("household", record)
+        app.action("household", dict(record, reader="Sam", status="Read"))
+        code = "alya:novel:1"
+        data = app.snapshot()["household"]
+        self.assertEqual(data["paid"], {code: 795})
+        self.assertEqual(data["readers"]["Alex"][code], "Wanted")
+        self.assertEqual(data["readers"]["Sam"][code], "Read")
+        self.assertEqual(data["covers"][code], record["cover"])
+        for invalid in (dict(paid=-1), dict(cover="file:///tmp/cover"), dict(status="Unknown")):
+            with self.assertRaises(ValueError):
+                app.action("household", dict(record, **invalid))
+        self.assertEqual(app.snapshot()["household"], data)
+        self.assertEqual(app.personal, original)
+
+    def test_household_backup_remaps_keys_without_enabling_delivery(self):
+        payload = app.export_library()
+        payload["series"]["alternate"] = payload["series"].pop("alya")
+        payload["household"] = dict(readers={"A": {"alternate:novel:1": "Read"}},
+                                    paid={"alternate:novel:1": 500}, channels=["email"])
+        app.import_library(payload)
+        saved = app.snapshot()["household"]
+        self.assertEqual(saved["readers"]["A"]["alya:novel:1"], "Read")
+        self.assertEqual(saved["paid"]["alya:novel:1"], 500)
+        self.assertEqual(saved["channels"], [])
+        self.assertNotIn("channels", app.export_library()["household"])
+
+    def test_guided_setup_preview_and_atomic_csv(self):
+        text = 'title,format,volumes,owned\n"New, Title",novel,4,2\nManga Series,manga,7,0'
+        before = copy.deepcopy(app.catalog)
+        self.assertEqual(len(app.action("setup", dict(csv=text))["rows"]), 2)
+        with self.assertRaises(ValueError):
+            app.action("setup", dict(csv=text + "\nBad,manga,1,5", confirm=True))
+        self.assertEqual(app.catalog, before)
+        app.action("setup", dict(csv=text, confirm=True))
+        self.assertEqual(len(app.STORE.load_personal()["owned"]), 2)
+        self.assertEqual(len(app.STORE.load_catalog()), len(before) + 2)
+        with self.assertRaises(ValueError):
+            app.action("setup", dict(csv=text, confirm=True))
+
+    def test_release_and_deal_delivery_opt_in_dedup_and_opt_out(self):
+        self.series["books"][0]["date"] = date.today().isoformat()
+        app.STORE.set_alert(self.ids[1], True)
+        app.cache[self.ids[1]] = dict(at=app.time.time(), discounts=[dict(price=399)])
+        with patch.object(app.household, "channels", return_value=["email","phone"]), patch.object(
+                app.household, "send") as send:
+            app.notify_household()
+            send.assert_not_called()
+            app.action("household", dict(channels=["email", "phone"]))
+            app.notify_household()
+            app.notify_household()
+            self.assertEqual(send.call_count, 2)
+            self.assertIn("releases today", send.call_args.args[1])
+            self.assertIn("£3.99", send.call_args.args[1])
+            app.action("own", dict(id="alya", items=[self.ids[1]], on=True))
+            app.cache[self.ids[1]]["discounts"][0]["price"] = 200
+            app.notify_household()
+            self.assertEqual(send.call_count, 2)
+            app.action("household", dict(channels=[]))
+            self.series["books"][2]["date"] = date.today().isoformat()
+            app.notify_household()
+            self.assertEqual(send.call_count, 2)
+
+    def test_existing_database_resolves_bundled_artwork(self):
+        self.series["books"][0]["image"] = "/images/old.jpg"
+        app.STORE.save_series("alya", self.series)
+        app.STORE.artwork["old.jpg"] = "https://example.org/new.jpg"
+        loaded = app.STORE.load_catalog()
+        self.assertEqual(loaded["alya"]["books"][0]["image"], "https://example.org/new.jpg")
+
     def test_gate_covers_browser_exports_and_mutations(self):
         import base64
         import http.client

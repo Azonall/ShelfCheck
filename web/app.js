@@ -17,6 +17,16 @@ const img = (src, alt = '', lazy = true) =>
   src
     ? `<img ${lazy ? 'loading="lazy"' : ''} src="${esc(src)}" alt="${esc(alt)}">`
     : `<span class="placeholder">${icon('book-open', 30)}</span>`
+function bookImage(book, lazy = true, key = book.key || id) {
+  const custom = state.household.covers?.[volumeKey(key,book)]
+  if (custom && !book.isbn) return img(custom, '', lazy).replace('<img ', '<img referrerpolicy="no-referrer" ')
+  if (!book?.isbn) return img(book?.image, '', lazy)
+  const urls = [custom,book.image]
+  if (state.profile.providers.includes('uk')) urls.push('https://cdn.theportobellobookshop.com/img/' + book.isbn + '.jpg')
+  if (state.profile.providers.includes('openlibrary')) urls.push('https://covers.openlibrary.org/b/isbn/' + book.isbn + '-M.jpg?default=false')
+  const [first, ...rest] = [...new Set(urls.filter(url => typeof url === 'string' && url.startsWith('https://')))]
+  return img(first, '', lazy).replace('<img ', '<img referrerpolicy="no-referrer" data-backups="' + esc(JSON.stringify(rest)) + '" ')
+}
 const btn = (act, name, label) =>
   `<button class="square" data-act="${act}" aria-label="${label}" title="${label}">${icon(name, 19)}</button>`
 const names = { all: 'All formats', novel: 'Light Novels', manga: 'Manga', anime: 'Anime' }
@@ -166,7 +176,7 @@ function dealsPage() {
     const price = prices.join(' ') || (rows.length ? 'From ' + money(Math.min(...rows.map(row => row[2]))) : '')
     if (!groups.has(key)) groups.set(key, [])
     groups.get(key).push(`<article class="missingBook">
-      <button data-act="detail" data-id="${esc(key)}" data-isbn="${isbn}" aria-label="Open ${kind(book)} volume ${esc(book.n)}">${img(book.image)}</button>
+      <button data-act="detail" data-id="${esc(key)}" data-isbn="${isbn}" aria-label="Open ${kind(book)} volume ${esc(book.n)}">${bookImage(book)}</button>
       <div><b>${kind(book)} · Vol. ${esc(book.n)}</b>
         <small>${future(book) ? 'Preorder' : 'Released'} · ${formatDate(book.date)} · ${isbn}</small>
         <div class="dealPrice">${price}</div><small>${result ? 'Price checked ' + stamp(result.at) : 'No recent verified price'}</small>
@@ -289,9 +299,10 @@ function cover(b, anime, lazy = true) {
   const label = anime ? title : kind(b) + ' ' + title
   return `<article class="volume ${cls}">
  <button class="poster" data-act="${anime ? 'seasonDetail' : 'detail'}" data-isbn="${val}" aria-label="Open ${esc(label)} · ${status}">
- ${img(b.image, '', lazy)}
+ ${anime ? img(b.image, '', lazy) : bookImage(b,lazy)}
  <span class="tick">${icon(upcoming ? 'calendar-days' : 'check', 16)}</span></button>
  <div class="caption"><strong>${esc(title)}</strong></div>
+ ${anime ? "" : readingNote(id,b)}
  ${upcoming ? `<div class="status">Upcoming · ${anime ? esc(b.year || 'Announced') : formatDate(b.date)}</div>` :
  `<button class="status" data-act="${action}" data-isbn="${val}" aria-pressed="${done}" aria-label="${anime ? 'Watched' : 'Owned'} · ${esc(label)}">
  ${icon(done ? 'circle-check' : 'circle-dashed', 14)}${done ? status : anime ? 'Mark watched' : 'Mark owned'}</button>`}
@@ -305,26 +316,30 @@ function shelf(k) {
   const show = gaps ? out.filter(b => !owned(b)) : [...all]
   const missing = all.filter(book => book.slot)
   const title = names[k]
+  const paid = all.reduce((sum,b) => sum + (state.household.paid[volumeKey(id,b)] || 0),0)
+  const needed = out.filter(b => !owned(b))
+  const prices = needed.map(b => freshPrice(b.isbn)?.rows?.filter(row => !row[4]).map(row => row[2]).sort((a,b) => a-b)[0]).filter(Number.isFinite)
+  const budget = [paid ? money(paid) + ' spent' : '', prices.length ? money(prices.reduce((sum,p) => sum+p,0)) + ' for ' + prices.length + ' of ' + needed.length + ' missing · before delivery' : ''].filter(Boolean).join(' · ')
   const notice = missing.length
     ? `<p class="searchNote">${missing.length} UK print ${missing.length === 1 ? 'edition needs' : 'editions need'} verification. ${printCheck()}</p>`
     : ''
   const cards = show.map((book, index) => book.isbn ? cover(book, false, index >= 8) :
     `<article class="volume unverified ${owned(book) ? 'done' : ''}">
-      <button class="poster" data-act="gapMenu" data-kind="${k}" data-n="${book.n}"><span class="placeholder">${icon('book-open', 28)}Vol. ${book.n}</span></button>
+      <button class="poster" data-act="gapMenu" data-kind="${k}" data-n="${book.n}">${state.household.covers?.[volumeKey(id,book)] ? bookImage(book) : `<span class="placeholder">${icon('book-open', 28)}Vol. ${book.n}</span>`}</button>
       <div class="caption"><strong>Vol. ${book.n}</strong></div>
-      <small>Edition unverified</small>
+      <small>Edition unverified</small>${readingNote(id,book)}
       <button class="status" data-act="own" data-isbn="${esc(book.slot)}" aria-pressed="${owned(book)}">${owned(book) ? 'Owned' : 'Mark owned'}</button>
     </article>`)
   return `<section class="shelf"><div class="rowhead"><h2>${icon(k === 'manga' ? 'library-big' : 'book-open', 22)}${title}</h2>
  <span class="count">${count} / ${out.length} owned</span>
  <div class="arrows">${btn('prev', 'chevron-left', 'Previous ' + title)}${btn('next', 'chevron-right', 'Next ' + title)}</div></div>
- <div class="strip" data-key="${k}">${cards.join('') || '<small>No gaps in this row.</small>'}</div>${notice}</section>`
+ <div class="strip" data-key="${k}">${cards.join('') || '<small>No gaps in this row.</small>'}</div>${budget ? `<small>${budget}</small>` : ""}${notice}</section>`
 }
 function tile(key, reason = false) {
   const a = visibleSeries(state.series[key])
   const count = a.books.filter(owned).length
   const hidden = !a.books.length && !a.seasons.length && (state.series[key].books.length || state.series[key].seasons.length)
-  return `<a href="#${key}" class="tile"><div class="poster">${img(coverFor(a))}</div><strong>${esc(a.title)}</strong><small>${hidden ? 'Formats hidden' : reason ? esc(a.why) : !a.books.length && a.seasons.length ? a.seasons.length + (a.seasons.length === 1 ? ' anime entry' : ' anime entries') : count + ' / ' + a.books.filter((x) => !future(x) || owned(x)).length + ' owned'}</small></a>`
+  return `<a href="#${key}" class="tile"><div class="poster">${a.books.some(b => b.isbn) ? bookImage(a.books.find(b => b.isbn),true,key) : img(coverFor(a))}</div><strong>${esc(a.title)}</strong><small>${hidden ? 'Formats hidden' : reason ? esc(a.why) : !a.books.length && a.seasons.length ? a.seasons.length + (a.seasons.length === 1 ? ' anime entry' : ' anime entries') : count + ' / ' + a.books.filter((x) => !future(x) || owned(x)).length + ' owned'}</small></a>`
 }
 function related() {
   const known = new Set(Object.values(state.series).map(a => searchKey(a.title)))
@@ -460,7 +475,7 @@ function library() {
   const others = keys.filter((k) => !followed.includes(k)).sort(sort)
   return `<div class="body subpage"><div class="rowhead"><h1>My Library</h1><button class="primary" data-act="add">${icon('plus')}Add series</button></div>
  ${undoKey && removed(undoKey) ? `<p role="status">${esc(state.series[undoKey].title)} removed. <button class="secondary" data-act="restore">Undo</button></p>` : ''}
- <label>Sort by <select id="sortShelf">${['Title','Recently added','Nearly complete'].map(o => `<option ${order === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
+ ${dashboard()}<label>Sort by <select id="sortShelf">${['Title','Recently added','Nearly complete'].map(o => `<option ${order === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
  <h2>Following <span class="count">${followed.length} series</span></h2>
  <div class="tiles">${followed.map((k) => tile(k)).join('') || '<p>Follow a series to see it here.</p>'}</div>
  ${others.length ? `<h2>More series</h2><div class="tiles">${others.map((k) => tile(k)).join('')}</div>` : ''}</div>`
@@ -477,7 +492,7 @@ function feed() {
   const rows = (items) =>
     items
       .map(
-        (b) => `<div class="release">${img(b.image)}
+        (b) => `<div class="release">${bookImage(b)}
  <div><a href="#${b.key}">${esc(state.series[b.key].title)}</a><small>${kind(b)} Vol. ${b.n} · ${owned(b) ? 'Owned' : future(b) ? 'Upcoming' : 'Missing'}</small></div>
  <div class="releaseDate">${formatDate(b.date)}${link(b.source, pub(b))}</div>
  ${future(b) ? '' : `<button class="secondary" data-act="feedOwn" data-id="${b.key}" data-isbn="${b.isbn}">${icon(owned(b) ? 'x' : 'check', 16)}<span>${owned(b) ? 'Mark missing' : 'Mark owned'}</span></button>`}
@@ -580,7 +595,14 @@ window.onresize = arrows
 document.addEventListener(
   'error',
   (e) => {
-    if (e.target.tagName === 'IMG') e.target.outerHTML = img('')
+    const image = e.target
+    if (image.tagName !== 'IMG') return
+    const urls = JSON.parse(image.dataset.backups || '[]')
+    if (!urls.length) image.outerHTML = img('')
+    else {
+      image.src = urls.shift()
+      image.dataset.backups = JSON.stringify(urls)
+    }
   },
   true,
 )
@@ -1002,7 +1024,7 @@ function season() {
 }
 const money = (n) => '£' + (n / 100).toFixed(2)
 function markButton(key, code) {
-  return `<button class="primary" data-act="feedOwn" data-id="${esc(key)}" data-isbn="${esc(code)}">${state.library.owned.includes(code) ? 'Mark missing' : 'Mark owned'}</button>`
+  return `<button class="secondary" data-act="record" data-id="${esc(key)}" data-isbn="${esc(code)}">Reading, cost &amp; cover</button><button class="primary" data-act="feedOwn" data-id="${esc(key)}" data-isbn="${esc(code)}">${state.library.owned.includes(code) ? 'Mark missing' : 'Mark owned'}</button>`
 }
 function detail(key, isbn, checked = false) {
   const start = performance.now()
@@ -1010,7 +1032,7 @@ function detail(key, isbn, checked = false) {
     b = a.books.find((v) => v.isbn === isbn)
   dialog(
     esc(a.title) + ' · ' + kind(b) + ' Vol. ' + esc(b.n),
-    `<div class="feature"><div class="poster">${img(b.image,'',false)}</div><div>
+    `<div class="feature"><div class="poster">${bookImage(b,false,key)}</div><div>
     <small>UK English print · ${formatDate(b.date)}</small><p id="synopsis">${esc(b.synopsis || 'Synopsis unavailable.')}</p>
     <p>ISBN ${isbn}</p>${future(b) && !owned(b) ? '<small>Listed as upcoming. Mark owned only if you already have a copy.</small>' : ''}${markButton(key, isbn)} ${link(b.source, pub(b))}</div></div><h3>Compare UK prices</h3>
  ${checkMenu(key, 'book-' + isbn)}<div id="quotes"><p>Checking UK shops…</p></div>
@@ -1200,6 +1222,11 @@ document.onclick = async (e) => {
   const { act, isbn, kind: k } = el.dataset
   try {
     switch (act) {
+      case 'record': return editRecord(el.dataset.id, isbn)
+      case 'people': return people()
+      case 'setup': return guided()
+      case 'wishlist': return wishlist()
+      case 'offline': return offlineSettings()
       case 'gapMenu': {
         const gap = s.books.find(b => b.kind === k && b.n === el.dataset.n)
         return dialog(names[k] + ' · Vol. ' + gap.n,
@@ -1279,7 +1306,7 @@ document.onclick = async (e) => {
       case 'settings':
         dialog(
           'Settings',
-          `<div class="menu"><button data-act="profile">${icon('settings')}Household profile &amp; sources</button></div><h3>Show formats on this device</h3>
+          `<div class="menu"><button data-act="people">Readers &amp; notifications</button><button data-act="setup">Quick setup &amp; CSV import</button><button data-act="offline">Offline access</button><button data-act="profile">${icon('settings')}Household profile &amp; sources</button></div><h3>Show formats on this device</h3>
           <div class="formatSettings">${state.profile.formats.map(key =>
             `<button role="switch" aria-checked="${enabled.has(key)}" data-act="formatVisibility" data-kind="${key}">${names[key]}<span class="toggle"></span></button>`
           ).join('')}</div><h3>UK release checks</h3><p>Followed series are checked daily. Only English print editions appear in the feed.</p><div class="menu"><button data-act="refresh">${icon('refresh-cw')}Check releases now</button><a download href="/api/export">${icon('download')}Export library (JSON backup)</a><button data-act="importPick">${icon('arrow-down')}Import library from JSON</button><input type="file" id="importFile" accept="application/json,.json" hidden><button data-act="add">${icon('plus')}Add a series</button></div><p>Importing adds series and merges your follows, owned volumes and watched seasons. It never removes existing data.</p>
@@ -1381,5 +1408,175 @@ document.onkeydown = (e) => {
   if (e.key === '/' && !modal.open) {
     e.preventDefault()
     search()
+  }
+}
+
+// Readers share physical ownership but keep separate reading lists.
+function readerName() {
+  const name = localStorage.getItem('reader')
+  return name && Object.hasOwn(state.household.readers, name) ? name : 'Household'
+}
+const volumeKey = (key,b) => [key,b.kind,b.n].join(':')
+function reading(key,b) {
+  return state.household.readers[readerName()][volumeKey(key,b)] || ''
+}
+function readingNote(key,b) {
+  const status = reading(key,b)
+  return status ? `<small class="readingNote">${esc(status)}</small>` : ''
+}
+function dashboard() {
+  const soon = [], close = [], deals = []
+  for (const key of state.library.following) {
+    const series = visibleSeries(state.series[key])
+    const released = series.books.filter(b => !future(b))
+    const left = released.filter(b => !owned(b))
+    if (left.length && left.length < released.length && left.length <= 3)
+      close.push({key, label:series.title, note:left.length + ' left'})
+    for (const book of series.books) {
+      if (owned(book) || !book.isbn) continue
+      const label = series.title + ' · Vol. ' + book.n
+      if (future(book)) soon.push({key,label,date:book.date,note:formatDate(book.date)})
+      for (const offer of dealList(book)) deals.push({key,label,price:offer.price,note:money(offer.price) + ' · ' + offer.shop})
+    }
+  }
+  const panel = (title, items, empty) => `<section><h3>${title}</h3>${items.slice(0,3).map(item =>
+    `<a href="#${esc(item.key)}">${esc(item.label)}<small>${esc(item.note)}</small></a>`).join('') || `<small>${empty}</small>`}</section>`
+  const paid = Object.values(state.household.paid).reduce((sum,p) => sum+p,0)
+  return `<div class="readerActions"><button class="secondary" data-act="people">${esc(readerName())}</button>
+    <button class="secondary" data-act="wishlist">My wishlist</button>
+    <button class="secondary" data-act="setup">Quick setup</button><small>${money(paid)} spent · household</small></div>
+    ${state.library.following.length ? `<div class="overviewCards">
+    ${panel('Out soon',soon.sort(byDate),'No releases scheduled')}
+    ${panel('Nearly complete',close,'No series within three books')}
+    ${panel('Current deals',deals.sort((a,b) => a.price-b.price),'No recent deals · check Deals')}</div>` : '<p>Choose Quick setup to record the series and volumes on your shelf.</p>'}`
+}
+
+function people() {
+  const current = readerName()
+  dialog('Readers & notifications', `<form id="readers"><label>Reader on this device<select name="name">
+    ${Object.keys(state.household.readers).map(name => `<option ${name === current ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select></label>
+    <label>Or create a reader<input name="newName" maxlength="40"></label>
+    <small>Reading and wishlists are personal. Everyone can switch readers and see the shared shelf and costs.</small>
+    <button class="primary">Use reader</button></form>
+    <h3>Household notifications</h3><p>Get release-day reminders for followed books and verified deals for books with price alerts enabled.</p>
+    <form id="channels">${['email','phone'].map(c => `<label><input type="checkbox" name="${c}"
+      ${state.availableChannels.includes(c) ? '' : 'disabled'} ${state.household.channels.includes(c) ? 'checked' : ''}>
+      ${c === 'email' ? 'Email via SMTP' : 'Phone via ntfy.sh'}${state.availableChannels.includes(c) ? '' : ' · server setup required'}</label>`).join('')}
+    <small>Enabled services receive book titles and prices. Anyone subscribed to your ntfy topic can read its messages.</small>
+    <button class="secondary">Save notifications</button></form>`)
+  $('#readers').onsubmit = submit(async data => {
+    const reader = data.newName.trim() || data.name
+    state.household = await api('household',{reader})
+    localStorage.setItem('reader',reader)
+    modal.close()
+    render()
+  })
+  $('#channels').onsubmit = submit(async data => {
+    state.household = await api('household',{channels:Object.keys(data)})
+    modal.close()
+    toast('Notifications saved')
+  })
+}
+
+function editRecord(key, code) {
+  const series = state.series[key]
+  const book = [...series.books,...series.gaps].find(b => (b.isbn || b.slot) === code)
+  const reader = readerName()
+  const paid = state.household.paid[volumeKey(key,book)]
+  dialog(esc(series.title) + ' · Vol. ' + esc(book.n), `<form id="record">
+    <label>${esc(reader)} · reading list<select name="status">${['','Wanted','Preordered','Reading','Read'].map(value =>
+      `<option value="${value}" ${reading(key,book) === value ? 'selected' : ''}>${value || 'No status'}</option>`).join('')}</select></label>
+    <label>Household amount paid (£)<input name="paid" type="number" min="0" max="100000" step=".01" value="${paid == null ? '' : (paid/100).toFixed(2)}"></label>
+    <label>Cover override (optional HTTPS image)<input name="cover" type="url" maxlength="2048" placeholder="https://…" value="${esc(state.household.covers?.[volumeKey(key,book)])}"></label>
+    <small>Use a trusted image host. The cover is shared with all readers. Clear to restore automatic artwork.</small>
+    <small>Wanted books appear on your wishlist until owned. Saving leaves ownership unchanged.</small>
+    <button class="primary">Save</button></form>`)
+  $('#record').onsubmit = submit(async data => {
+    state.household = await api('household',{reader,volume:[key,book.kind,book.n],status:data.status, cover:data.cover,
+      paid:data.paid === '' ? null : Math.round(Number(data.paid)*100)})
+    modal.close()
+    render()
+  })
+}
+
+function wishlist() {
+  const lines = []
+  for (const [key,series] of Object.entries(state.series)) {
+    if (removed(key)) continue
+    for (const book of [...series.books,...series.gaps]) {
+      if (!owned(book) && reading(key,book) === 'Wanted')
+        lines.push(series.title + ' · ' + kind(book) + ' Vol. ' + book.n + (book.isbn ? ' · ISBN ' + book.isbn : ''))
+    }
+  }
+  const text = lines.join('\n')
+  dialog(esc(readerName()) + ' · Wishlist', text ? `<textarea rows="8" readonly>${esc(text)}</textarea><button class="primary" id="shareList">Share or copy</button>` :
+    '<p>Open a book and choose Reading, cost &amp; cover → Wanted to add it here.</p>')
+  if (text) $('#shareList').onclick = async () => {
+    try {
+      if (navigator.share) await navigator.share({text})
+      else { await navigator.clipboard.writeText(text); toast('Wishlist copied') }
+    } catch { $('dialog textarea').select() }
+  }
+}
+
+function guided() {
+  dialog('Set up your shelf', `<form id="guided">
+    <label>New series<input name="title" required maxlength="150"></label>
+    <label>Format<select name="kind"><option value="manga">Manga</option><option value="novel">Light novels</option></select></label>
+    <label>Last volume<input name="count" type="number" required min="1" max="1000"></label>
+    <label>Owned through volume<input name="owned" type="number" required min="0" max="1000" value="0"></label>
+    <button class="primary">Review series</button></form>
+    <h3>Or import a spreadsheet</h3><p>Save as CSV with columns title,format,volumes,owned. Use manga or novel. Owned counts from volume 1.</p>
+    <input id="sheet" type="file" accept=".csv,text/csv">`)
+  async function review(csv) {
+    const {rows} = await api('setup',{csv})
+    dialog('Review new series', `<form id="approve">${rows.map(row => `<p>${esc(row.title)} · ${names[row.kind]} · ${row.owned} / ${row.count} owned</p>`).join('')}
+      <small>These are numbered spaces. Check editions later to load covers, prices and dates.</small>
+      <button class="primary">Add to shelf</button></form>`)
+    $('#approve').onsubmit = submit(async () => {
+      await api('setup',{csv,confirm:true})
+      modal.close()
+      await load()
+    })
+  }
+  $('#guided').onsubmit = submit(data => review('title,format,volumes,owned\n"' + data.title.replaceAll('"','""') + '",' + [data.kind,data.count,data.owned].join(',')))
+  $('#sheet').onchange = async event => {
+    try { await review(await event.target.files[0].text()) }
+    catch (error) { $('dialog [role=alert]').textContent = error.message }
+  }
+}
+
+function offlineSettings() {
+  dialog('Offline access', `<p>Save a read-only copy of this reader’s book list, ISBNs and statuses. Anyone using this browser can see the copy without signing in. Save again before shopping to update it.</p>
+    <button id="saveOffline" class="primary">Save on this device</button>
+    <button id="forgetOffline" class="secondary">Delete copy</button>
+    <p id="offlineResult"></p>`)
+  $('#saveOffline').onclick = async () => {
+    const result = $('#offlineResult')
+    if (!navigator.serviceWorker) {
+      result.textContent = 'Use HTTPS or localhost to save an offline list.'
+      return
+    }
+    try {
+      const registration = await navigator.serviceWorker.register('/offline/sw.js')
+      const worker = registration.installing || registration.waiting
+      if (worker) await new Promise((resolve,reject) => {
+        worker.onstatechange = () => {
+          if (worker.state === 'activated') resolve()
+          if (worker.state === 'redundant') reject()
+        }
+      })
+      const rows = state.library.following.flatMap(key => {
+        const series = visibleSeries(state.series[key])
+        return series.books.map(b => ({title:series.title + ' · ' + kind(b) + ' Vol. ' + b.n,
+          isbn:b.isbn || '', owned:owned(b), status:reading(key,b)}))
+      })
+      localStorage.setItem('shelfcheck.offline', JSON.stringify({at:Date.now(),rows}))
+      result.innerHTML = '<a class="secondary" href="/offline/index.html">Open shopping list</a> · Add this page to your home screen.'
+    } catch { result.textContent = 'Could not save offline. Check browser storage and connection.' }
+  }
+  $('#forgetOffline').onclick = () => {
+    localStorage.removeItem('shelfcheck.offline')
+    $('#offlineResult').textContent = 'Copy deleted. Close any open list tabs.'
   }
 }

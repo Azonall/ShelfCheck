@@ -34,7 +34,7 @@ start() {
 seed='{"format":"shelfcheck","format_version":1,"series":{"smoke":{"title":"Smoke Test","kind":"manga","books":[],"seasons":[{"number":1,"image":"https://example.test/smoke.jpg","dub":null,"al":1}]}},"library":{"following":["smoke"],"owned":[],"watched":[]}}'
 start
 curl -u shelfcheck:smoke-test-only -fsS "$base/" | grep -q ShelfCheck
-for asset in app.js style.css icons.svg mark.svg geist.woff2; do
+for asset in offline/index.html offline/sw.js offline/list.js offline/app.webmanifest offline/icon.svg app.js style.css icons.svg mark.svg geist.woff2; do
   curl -u shelfcheck:smoke-test-only -fsS "$base/$asset" >/dev/null
 done
 curl -u shelfcheck:smoke-test-only -fsS -H 'Content-Type: application/json' -d "$seed" "$base/api/import" >/dev/null

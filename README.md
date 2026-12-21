@@ -10,6 +10,19 @@ Set **SHELFCHECK_PASSWORD** to a long unique password before starting the server
 
 For Docker pass **-e SHELFCHECK_PASSWORD** from a securely populated environment. On Unraid set Household password (add the variable manually for existing containers). Restart after changes. The Mac launcher prompts at startup if unset. Use HTTPS with a rate-limited reverse proxy for remote access. Basic authentication requires transport encryption. Keep the backend port private.
 
+## Household tools
+
+- **My Library** includes upcoming releases, series with one to three books left and recently verified deals. Use **Quick setup** to enter a new series and how far you own it. **Check this series** looks for print editions after setup.
+- **CSV import** accepts a UTF-8 spreadsheet with header `title,format,volumes,owned`. For example `Sample Series,manga,12,6` creates 12 numbered spaces and marks volumes 1–6 owned. Use `novel` for light novels. Preview before adding. Each batch supports 100 new titles and 5,000 volumes total. Existing titles are left alone. Remove duplicate rows before importing.
+- **Readers & notifications** switches reader on this browser. Everyone with the household password can switch readers. Reading lists are separate. Ownership, watching, costs, cover overrides and alerts are shared. See the [Unraid guide](unraid/README.md) for SMTP and ntfy configuration.
+- Open a book → **Reading, cost & cover** to set Wanted, Preordered, Reading or Read, record pounds spent or supply a trusted HTTPS cover URL. Clear the URL to restore automatic artwork. Status and price entries use series, format and volume number across editions. Marking owned hides that volume from **My wishlist**. Share or copy the list as text without giving anyone library access.
+- Recorded spending includes all entered amounts. Shelf estimates only include missing books with recent in-stock prices, before delivery. They are not valuations.
+- JSON backups include reader names, statuses, amounts and cover URLs. Treat exports as private. Imports retain existing notes on conflicts. Notification credentials and subscriptions stay local.
+
+### Offline shopping
+
+On HTTPS or localhost, choose **Settings → Offline access → Save on this device**. Open the shopping list and add that page to your phone’s home screen. Search titles and ISBNs or toggle **Missing only**. This manual snapshot contains followed books in enabled formats, ownership and the current reader’s status. It excludes covers, credentials, costs and live prices. Save again before shopping. Anyone using that browser can access this copy without signing in. On a shared device delete it in Offline access and close any open list tabs. Browser storage cleanup may remove it.
+
 ## Scanning books
 
 Use **Add series → Scan barcode** in an HTTPS or localhost browser with camera access and EAN-13 BarcodeDetector support. Frames stay on the device. Alternatively enter a 13-digit ISBN, with or without hyphens. Saved books open from the results. For new books select a format, verify the UK match and confirm before adding. Ownership is a separate action.
