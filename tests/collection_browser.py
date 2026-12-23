@@ -13,13 +13,36 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
 def check(page, base):
-    page.goto(base + "/#demo")
+    page.goto(base + "/#library")
+    tile = page.locator(".collection a.tile").first
+    tile.wait_for()
+    assert tile.bounding_box()["y"] < 500
+    assert "2 / 3 owned" in tile.inner_text()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    tile.click()
+    page.locator(".strip.spines").wait_for()
+    assert page.locator(".spineNumber").all_text_contents() == ["01", "02", "03"]
+    assert "1 read" in page.locator(".shelfStats").inner_text()
+    page.locator("[data-act=nextGap]").click()
+    assert page.evaluate("document.activeElement.closest('.volume').querySelector('.caption').textContent") == "Vol. 3"
+    page.keyboard.press("ArrowLeft")
+    assert page.evaluate("document.activeElement.closest('.volume').classList.contains('unverified')")
+    for view in ("gallery", "list", "spines"):
+        page.locator(f"[data-view={view}]").click()
+        page.locator(".strip." + view).wait_for()
+        assert page.locator(".volume.done .tick").count() == 2
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.locator("[data-view=list]").click()
+    page.reload()
+    page.locator(".strip.list").wait_for()
+    page.locator("[data-view=spines]").click()
     page.locator(".volume").first.wait_for()
     assert page.locator(".volume.done .tick").count() == 2
     assert "2 / 3 owned" in page.locator(".shelf .count").first.inner_text()
     if page.viewport_size["width"] <= 750:
         hero = page.locator(".backdrop").bounding_box()
-        assert page.locator("h1").bounding_box()["y"] >= hero["y"] + hero["height"]
+        title = page.locator("h1").bounding_box()
+        assert title["y"] >= hero["y"] + hero["height"] or title["x"] >= hero["x"] + hero["width"]
     page.locator(".unverified .poster").click()
     assert page.locator("dialog [data-act=feedOwn]").get_attribute("aria-pressed") == "true"
     page.keyboard.press("Escape")
@@ -56,6 +79,8 @@ if __name__ == "__main__":
                                    volumeCounts={"manga": 3}, kind="manga", genres=[], books=books,
                                    seasons=[], metadataAt=time.time())}
         app.STORE.save_series("demo", app.catalog["demo"])
+        app.household.edit(app.STORE, app.catalog, dict(reader="Household",
+                           volume=["demo","manga","2"],status="Read",paid=None))
         app.personal.update(following=["demo"], owned=["slot:demo:manga:1", "slot:demo:manga:2"])
         app.sources.quotes = lambda isbn: dict(rows=[], at=time.time())
         server = app.ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)
@@ -72,6 +97,23 @@ if __name__ == "__main__":
             check(page, f"http://127.0.0.1:{server.server_port}")
             print("Passed", width)
             page.close()
+        app.catalog["long"] = dict(title="Mixed formats", volumeCounts={"manga": 105, "novel": 3},
+                                   books=[], kind="manga", genres=[], seasons=[], metadataAt=time.time())
+        app.STORE.save_series("long", app.catalog["long"])
+        app.personal.update(following=["long"], owned=[f"slot:long:manga:{n}" for n in range(1, 104)])
+        for width in (320, 768, 1280):
+            page = browser.new_page(viewport=dict(width=width, height=800),
+                                    http_credentials=dict(username="shelfcheck", password="browser-test"))
+            page.set_default_timeout(3000)
+            page.goto(f"http://127.0.0.1:{server.server_port}/#long")
+            page.locator(".printShelf[data-format=manga] [data-act=nextGap]").click()
+            assert page.evaluate("document.activeElement.closest('.volume').querySelector('.caption').textContent") == "Vol. 104"
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            page.locator(".formatBar [data-kind=manga]").click()
+            page.locator("[data-act=gaps]").click()
+            assert page.locator(".volume .caption").all_text_contents() == ["Vol. 104", "Vol. 105"]
+            page.close()
+            print("Passed mixed formats", width)
         browser.close()
         server.shutdown()
         server.server_close()
