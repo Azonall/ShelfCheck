@@ -4,6 +4,8 @@
 
 ShelfCheck is a personal shelf tracker for English manga, light novels and anime. It shows which UK print volumes you own, which are missing, which anime seasons you have watched, and when new volumes are released. It also compares UK print prices by ISBN.
 
+Choose Bookshelf, Gallery or List in My Library or on a series page. Green ticks mean you own the physical volume. Reading progress is separate. Choose **Next missing** to jump to the first gap in that format.
+
 ## Required household login
 
 Set **SHELFCHECK_PASSWORD** to a long unique password before starting the server. Sign in with username **shelfcheck** in the browser prompt. Everyone with the password shares one shelf. Without it configured the server refuses access. Only the health probe is public.

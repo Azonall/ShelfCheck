@@ -1,6 +1,18 @@
 # ShelfCheck release notes
 
-## v1.4.1 — Collection reliability and cover colours (unreleased)
+## v1.5.0 — Physical bookshelf (unreleased)
+
+- Open My Library straight onto your collection. Switch between numbered Bookshelf, Gallery and List views. The browser remembers your choice.
+- See green ticks for owned volumes and track reading separately. “Collected” means you own all currently counted volumes in the visible formats. Future volumes only count once owned.
+- Jump to the next missing volume in each format, resume reading or use the arrow keys to browse spines. Compact headers leave more room for books on phones.
+
+### Upgrade and verification
+
+Keep your existing SQLite mount and password. Refresh open tabs after upgrading. No database migration is required.
+
+All 57 unit tests passed. Chromium checks covered widths from 320 to 1280 pixels, including a 105-volume manga shelf with light novels alongside it. The local container passed restart and persistence checks using a temporary Docker volume and the host CA for dependency installation. Physical phones and a live Unraid installation remain untested.
+
+## v1.4.1 — Collection reliability and cover colours
 
 - Count a volume once on the shelf when several print editions exist. Keep unverified ownership until you confirm the ISBN on your copy. Removing one edition preserves other explicitly owned editions.
 - Show a green tick on every owned volume, including numbered spaces with no verified ISBN.
