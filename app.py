@@ -66,14 +66,21 @@ def slot(key, kind, n):
     return f"slot:{key}:{kind}:{n}"
 
 
+def editions(key, series):
+    groups = {}
+    for b in series["books"]:
+        groups.setdefault(slot(key, b["kind"], b["n"]), set()).add(b["isbn"])
+    return groups
+
+
 def library_view():
-    # Keep the original claim across verification, backups and source outages.
+    # Only a unique edition can inherit ownership from a numbered space.
     owned = set(personal["owned"])
     if any(code.startswith("slot:") for code in owned):
         for key, series in catalog.items():
-            for book in series["books"]:
-                if slot(key, book["kind"], book["n"]) in owned:
-                    owned.add(book["isbn"])
+            for claim, codes in editions(key, series).items():
+                if claim in owned and len(codes) == 1:
+                    owned.update(codes)
     return {**personal, "owned": sorted(owned)}
 
 
@@ -85,7 +92,7 @@ def snapshot():
                 household=household.read(STORE), availableChannels=household.channels(),
                 profile=providers.public(),
                 reports=STORE.reports(),
-                series={key: dict(series, gaps=[
+                series={key: dict(series, shelfKey=key, gaps=[
                     dict(kind=k, n=str(n), slot=slot(key, k, n))
                     for k, n in sources.shelf_gaps(series, series["books"])])
                         for key, series in catalog.items()},
@@ -146,8 +153,8 @@ def schedule():
         time.sleep(1800)
 
 
-def mark(key, items, on):
-    current = set(personal[key])
+def mark(key, items, on, replace=()):
+    current = set(personal[key]).difference(replace)
     edited = sorted(current.union(items) if on else current.difference(items))
     updated = {**personal, key: edited}
     STORE.save_personal(updated)
@@ -627,9 +634,16 @@ def prices(isbn, force=False, include_amazon=True):
         return result
 
 
+def active_alerts():
+    visible = {b["isbn"] for key, series in catalog.items()
+               if not series.get("removed") or key in personal["following"]
+               for b in series["books"]}
+    return [isbn for isbn in STORE.alerts() if isbn in visible]
+
+
 def shopping():
     with LOCK:
-        alerts = STORE.alerts()
+        alerts = active_alerts()
         owned = set(library_view()["owned"])
         current = {isbn: row for isbn, row in cache.items()
                    if time.time() - row["at"] < 900 and isbn not in owned}
@@ -663,10 +677,10 @@ def notify_household():
 def monitor_alerts():
     while True:
         with LOCK:
-            alerts = STORE.alerts()
+            alerts = active_alerts()
         for isbn in alerts:
             with LOCK:
-                if isbn not in STORE.alerts() or isbn in library_view()["owned"] or not providers.enabled("shops"):
+                if isbn not in active_alerts() or isbn in library_view()["owned"] or not providers.enabled("shops"):
                     continue
             try:
                 prices(isbn, include_amazon=False)
@@ -885,6 +899,8 @@ def action(path, d):
             isbn, on = d["isbn"], d["on"]
             if type(on) is not bool or not any(b["isbn"] == isbn for b in catalog[key]["books"]):
                 raise ValueError("Unknown book or invalid alert")
+            if on and catalog[key].get("removed") and key not in personal["following"]:
+                raise ValueError("Restore the series before enabling alerts")
             if on and (isbn in library_view()["owned"] or not sources.valid(isbn) or not providers.enabled("shops")):
                 raise ValueError("Choose an unowned print ISBN and enable UK price comparison")
             STORE.set_alert(isbn, on)
@@ -956,12 +972,17 @@ def action(path, d):
                     or (d.get("inHand") is True and items == [v["isbn"]])
                 }
                 known.update(slot(key, k, n) for k, n in sources.shelf_gaps(s, s["books"]))
+                groups = editions(key, s)
+                for claim, codes in groups.items():
+                    if len(codes) > 1 and (not on or codes & known):
+                        known.add(claim)
                 if not isinstance(items, list) or not items or not set(items) <= known:
                     raise ValueError("Select released print volumes.")
-                if not on:
-                    items = items + [slot(key, b["kind"], b["n"]) for b in s["books"]
-                                     if b["isbn"] in items]
-                mark("owned", items, on)
+                # Confirming a specific edition replaces a generic claim atomically.
+                # Removing an unrelated candidate must never discard that claim.
+                replaced = [claim for claim, codes in groups.items()
+                            if codes.intersection(items) and (on or len(codes) == 1)]
+                mark("owned", items, on, replace=replaced)
             else:
                 raise ValueError("Unknown action")
             return copy.deepcopy(library_view())

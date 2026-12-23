@@ -1512,3 +1512,78 @@ dialog:has(#profile) { width: min(620px, 94vw); max-height: 92dvh; }
 .overviewCards a {display:block; padding:6px 0; font-size:14px}
 .overviewCards small,.readingNote {display:block; color:var(--muted); margin-top:4px}
 dialog textarea {width:100%; background:#14141e; color:inherit; padding:12px; margin-bottom:12px}
+
+/* Keep titles in flow, including long English subtitles and bannerless series. */
+.hero .intro, dialog .rowhead h2 { min-width: 0; overflow-wrap: anywhere; }
+.hero .actions, .hero .meta { flex-wrap: wrap; }
+.overviewCards:not(:has(section)) { display: none; }
+@media (max-width: 750px) {
+  .hero { min-height: 0; padding-top: 0; }
+  .hero .backdrop {
+    position: relative;
+    inset: auto;
+    margin: 0 calc(-1 * var(--pad)) 20px;
+    height: clamp(160px, 46vw, 235px);
+  }
+  .hero .backdrop:not(:has(img)) { height: 0; margin-bottom: 24px; }
+  .hero.fallback .backdrop img { padding: 14px 0 0; height: 100%; }
+  .hero .intro .logo { max-width: 100%; }
+  .hero .intro h1 { line-height: 1.18; }
+  .hero .intro p { margin: 14px 0 20px; }
+  .toolbar { row-gap: 16px; }
+  .volume button.status { min-height: 44px; }
+}
+
+/* Book jacket and facing page. Keep type on an opaque surface. */
+dialog:has(.bookSpread) {
+  width: min(860px, 94vw);
+  max-height: 92dvh;
+  padding: clamp(16px,3vw,32px);
+  background: #191925;
+  overflow-wrap: anywhere;
+}
+dialog:has(.bookSpread) .rowhead { align-items: flex-start; gap: 18px; }
+dialog:has(.bookSpread) .square { width: 44px; height: 44px; flex-shrink: 0; }
+dialog:has(.bookSpread) h2 { line-height: 1.28; margin-block: 6px; }
+.bookSpread {
+  display: grid;
+  grid-template-columns: 38% minmax(0,1fr);
+  background: #fffaf2;
+  color: #211d30;
+  margin: 22px 0 32px;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.bookArt {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 30px;
+  background: linear-gradient(135deg,#ffb863,#fa78a9 50%,#826af6);
+}
+.coverWash { position: absolute; inset: -18%; pointer-events: none; }
+.coverWash img {
+  width: 100%; height: 100%; object-fit: cover;
+  filter: blur(24px) saturate(2) brightness(1.12);
+}
+.bookArt .poster { width: min(100%,218px); border-radius: 4px 9px 9px 4px; box-shadow: 0 14px 28px #150c254d, 0 0 0 1px #ffffff52; }
+.bookArt .poster img { object-fit: contain; }
+.bookCopy { display: grid; align-content: center; gap: 18px; padding: clamp(22px,3vw,34px); }
+.bookCopy small, .bookCopy p, .bookCopy a { color: #403750; margin: 0; }
+.bookCopy p { font-size: 16px; line-height: 1.65; }
+.bookCopy a { text-decoration: underline; text-underline-offset: 4px; }
+.bookActions, .otherPrints { display: flex; flex-wrap: wrap; gap: 12px; }
+.bookSpread button { min-height: 44px; white-space: normal; justify-content: center; }
+.bookSpread .primary { background: #6033cd; color: white; }
+.bookSpread .primary[aria-pressed=true] { background: #006446; }
+.bookSpread .secondary { background: #ebe5f6; border: 1px solid #d4c9e6; color: #30234a; }
+.bookSpread button:hover { filter: brightness(.92); }
+.bookSpread :focus-visible { outline: 3px solid #28114a; outline-offset: 3px; }
+.otherPrints small { width: 100%; }
+@media (max-width: 640px) {
+  .bookSpread { grid-template-columns: minmax(0,1fr); margin-top: 16px; }
+  .bookArt { padding: 22px; }
+  .bookArt .poster { width: clamp(105px,34vw,155px); }
+  .bookActions button { width: 100%; }
+}

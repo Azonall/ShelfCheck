@@ -174,6 +174,53 @@ class LibraryTests(unittest.TestCase):
         self.series = contents["alya"]
         self.ids = [b["isbn"] for b in self.series["books"][:3]]
 
+    def test_ambiguous_claim_never_owns_two_editions(self):
+        claim = "slot:alya:novel:1"
+        self.series["books"].pop(0)
+        app.action("own", dict(id="alya", items=[claim], on=True))
+        self.series["books"].extend(book(1, "novel", code, "2020-01-01")
+                                    for code in [self.ids[0], "9780316315302"])
+        self.assertEqual(app.library_view()["owned"], [claim])
+        app.action("own", dict(id="alya", items=self.ids[:1], on=False))
+        self.assertEqual(app.STORE.load_personal()["owned"], [claim])
+        app.action("own", dict(id="alya", items=self.ids[:1], on=True))
+        self.assertEqual(app.STORE.load_personal()["owned"], self.ids[:1])
+        app.action("own", dict(id="alya", items=["9780316315302"], on=True))
+        app.action("own", dict(id="alya", items=self.ids[:1], on=False))
+        self.assertEqual(app.library_view()["owned"], ["9780316315302"])
+
+    def test_removed_series_alerts_pause_until_restored(self):
+        code = self.ids[0]
+        app.action("alert", dict(id="alya", isbn=code, on=True))
+        app.cache[code] = dict(at=app.time.time(), discounts=[dict(price=299)])
+        app.action("remove", dict(id="alya", on=False))
+        self.assertNotIn(code, app.shopping()["alerts"])
+        self.assertFalse(app.household.events(app.catalog, app.library_view(), app.shopping()))
+        with self.assertRaises(ValueError):
+            app.action("alert", dict(id="alya", isbn=code, on=True))
+        app.action("restore", dict(id="alya", on=True))
+        self.assertIn(code, app.shopping()["alerts"])
+
+    def test_concurrent_notes_merge_and_reject_conflicting_changes(self):
+        record = dict(volume=["alya", "novel", "1"], reader="Alex", status="Read",
+                      paid=799, cover="https://example.org/book.jpg")
+        app.action("household", record)
+        legacy = dict(record, reader="Pat", status="Read", paid=None, cover="")
+        self.assertEqual(app.action("household", legacy)["paid"]["alya:novel:1"], 799)
+        stale = dict(record, reader="Sam", status="Reading", cover="", paid=None,
+                     original=dict(status="", cover="", paid=None))
+        saved = app.action("household", stale)
+        code = "alya:novel:1"
+        self.assertEqual(saved["paid"][code], 799)
+        self.assertEqual(saved["covers"][code], record["cover"])
+        self.assertEqual(saved["readers"]["Sam"][code], "Reading")
+        with self.assertRaises(ValueError):
+            app.action("household", dict(stale, paid=900))
+        self.assertEqual(app.household.read(app.STORE), saved)
+        app.action("household", dict(stale, original=dict(status="Reading", paid=799,
+                                                         cover=record["cover"])))
+        self.assertNotIn(code, app.household.read(app.STORE)["paid"])
+
     def test_household_readers_share_costs_but_not_status(self):
         original = copy.deepcopy(app.personal)
         record = dict(volume=["alya", "novel", "1"], paid=795, reader="Alex",
