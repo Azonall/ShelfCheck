@@ -10,6 +10,12 @@ Set **SHELFCHECK_PASSWORD** to a long unique password before starting the server
 
 For Docker pass **-e SHELFCHECK_PASSWORD** from a securely populated environment. On Unraid set Household password (add the variable manually for existing containers). Restart after changes. The Mac launcher prompts at startup if unset. Use HTTPS with a rate-limited reverse proxy for remote access. Basic authentication requires transport encryption. Keep the backend port private.
 
+## Print editions
+
+The shelf counts each volume number once per format. If a volume has multiple editions, open the cover and compare the listed ISBNs with the number printed on your copy. **Confirm this edition** links the existing ownership record to that print ISBN. Use the edition buttons to manage additional copies by ISBN. Spending, reading progress and custom artwork remain shared by volume number.
+
+Removing a series pauses its price alerts. Restoring the series resumes them. When two tabs change the same field, refresh and reopen the volume before retrying a conflicting save.
+
 ## Household tools
 
 - **My Library** includes upcoming releases, series with one to three books left and recently verified deals. Use **Quick setup** to enter a new series and how far you own it. **Check this series** looks for print editions after setup.

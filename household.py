@@ -65,6 +65,19 @@ def edit(store, catalog, request):
                     or (kind, int(n)) in sources.shelf_gaps(series, series["books"])):
                 raise ValueError("Unknown volume")
             code = f"{key}:{kind}:{n}"
+            # Merge fields independently so an old form can safely change just
+            # reading progress without reverting a newer price or cover.
+            # Older open tabs have no original values. Treat blank fields
+            # as unchanged and require a reload to replace existing values.
+            original = request.get("original", dict(status="", paid=None, cover=""))
+            current = dict(status=reader.get(code, ""), paid=data["paid"].get(code),
+                           cover=data.get("covers", {}).get(code, ""))
+            request = dict(request)
+            for field, value in current.items():
+                if field not in request or request[field] == original[field]:
+                    request[field] = value
+                elif original[field] != value and request[field] != value:
+                    raise ValueError("This record changed. Refresh the page and reopen the book.")
             status = request["status"]
             if status not in ("", "Wanted", "Preordered", "Reading", "Read"):
                 raise ValueError("Unknown status")
@@ -164,6 +177,8 @@ def events(catalog, library, shopping):
     alerts = set(shopping["alerts"])
     results = {}
     for key, series in catalog.items():
+        if series.get("removed") and key not in library["following"]:
+            continue
         for book in series["books"]:
             isbn = book["isbn"]
             if isbn in owned:

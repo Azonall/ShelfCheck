@@ -1,6 +1,20 @@
 # ShelfCheck release notes
 
-## v1.4.0 (unreleased)
+## v1.4.1 — Collection reliability and cover colours (unreleased)
+
+- Count a volume once on the shelf when several print editions exist. Keep unverified ownership until you confirm the ISBN on your copy. Removing one edition preserves other explicitly owned editions.
+- Show a green tick on every owned volume, including numbered spaces with no verified ISBN.
+- Protect saved prices, cover overrides and reading progress when two tabs edit a book. Conflicting edits prompt a refresh.
+- Pause deal checks and notifications for removed series. Restoring the series resumes its alerts.
+- Use the book cover as a colourful backdrop beside a light reading surface. Separate titles from artwork on narrow screens, increase button spacing and hide empty dashboard sections.
+
+### Upgrade and verification
+
+Keep the existing SQLite data mount and password. Refresh open browser tabs after upgrading. No database migration or new service is required.
+
+All 57 automated tests passed locally and inside Docker. Chromium regression checks passed at 320, 375, 750 and 1280 pixels. A local Docker restart test verified persistence using a temporary volume. The test build used the host CA bundle for dependency installation. Physical phones and live notification delivery were not tested.
+
+## v1.4.0
 
 - Added a library dashboard, guided shelf setup and previewed CSV imports.
 - Added household readers, reading statuses, spending records, partial completion costs and shareable wishlists.

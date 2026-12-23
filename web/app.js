@@ -45,7 +45,8 @@ const stamp = (t) =>
     minute: '2-digit',
   })
 const future = (b) => b.date > state.today
-const owned = (b) => state.library.owned.includes(b.isbn || b.slot)
+const ownershipCode = b => b.claim || b.isbn || b.slot
+const owned = b => state.library.owned.includes(ownershipCode(b))
 const watched = (v) => state.library.watched.includes(id + '-' + v.number)
 const byDate = (a, b) => a.date.localeCompare(b.date)
 const pub = (b) => (b.source.includes('hachette') ? 'Hachette UK' : 'The Portobello Bookshop')
@@ -265,10 +266,25 @@ try {
   }
 } catch {}
 
+// Count physical volume numbers once. Exact ISBN records remain accessible in detail.
+function shelfBooks(series) {
+  const groups = new Map()
+  for (const b of series.books) {
+    const key = 'slot:' + volumeKey(series.shelfKey,b)
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(b)
+  }
+  return Array.from(groups, ([claim, books]) => {
+    const exact = books.find(owned)
+    if (exact || books.length === 1) return exact || books[0]
+    const first = books.find(b => !future(b)) || books[0]
+    return {...first, claim}
+  })
+}
 function visibleSeries(series) {
   return {
     ...series,
-    books: [...series.books, ...(series.gaps || [])].filter(b => enabled.has(b.kind)).sort((a, b) => Number(a.n) - Number(b.n)),
+    books: [...shelfBooks(series), ...(series.gaps || [])].filter(b => enabled.has(b.kind)).sort((a, b) => Number(a.n) - Number(b.n)),
     seasons: enabled.has('anime') ? series.seasons : [],
   }
 }
@@ -304,7 +320,7 @@ function cover(b, anime, lazy = true) {
  <div class="caption"><strong>${esc(title)}</strong></div>
  ${anime ? "" : readingNote(id,b)}
  ${upcoming ? `<div class="status">Upcoming · ${anime ? esc(b.year || 'Announced') : formatDate(b.date)}</div>` :
- `<button class="status" data-act="${action}" data-isbn="${val}" aria-pressed="${done}" aria-label="${anime ? 'Watched' : 'Owned'} · ${esc(label)}">
+ `<button class="status" data-act="${action}" data-isbn="${anime ? val : esc(ownershipCode(b))}" aria-pressed="${done}" aria-label="${anime ? 'Watched' : 'Owned'} · ${esc(label)}">
  ${icon(done ? 'circle-check' : 'circle-dashed', 14)}${done ? status : anime ? 'Mark watched' : 'Mark owned'}</button>`}
  </article>`
 }
@@ -325,7 +341,7 @@ function shelf(k) {
     : ''
   const cards = show.map((book, index) => book.isbn ? cover(book, false, index >= 8) :
     `<article class="volume unverified ${owned(book) ? 'done' : ''}">
-      <button class="poster" data-act="gapMenu" data-kind="${k}" data-n="${book.n}">${state.household.covers?.[volumeKey(id,book)] ? bookImage(book) : `<span class="placeholder">${icon('book-open', 28)}Vol. ${book.n}</span>`}</button>
+      <button class="poster" data-act="gapMenu" aria-label="Open ${kind(book)} volume ${book.n} · ${owned(book) ? 'Owned' : 'Missing'}" data-kind="${k}" data-n="${book.n}">${state.household.covers?.[volumeKey(id,book)] ? bookImage(book) : `<span class="placeholder">${icon('book-open', 28)}Vol. ${book.n}</span>`}${owned(book) ? `<span class="tick">${icon('check',16)}</span>` : ''}</button>
       <div class="caption"><strong>Vol. ${book.n}</strong></div>
       <small>Edition unverified</small>${readingNote(id,book)}
       <button class="status" data-act="own" data-isbn="${esc(book.slot)}" aria-pressed="${owned(book)}">${owned(book) ? 'Owned' : 'Mark owned'}</button>
@@ -629,6 +645,7 @@ setInterval(async () => {
 function dialog(title, content) {
   modal.innerHTML = `<div class="rowhead"><h2 id="dialog-title">${title}</h2>${btn('close', 'x', 'Close')}</div>${content}<p role="alert"></p>`
   if (!modal.open) modal.showModal()
+  modal.scrollTop = 0
 }
 const searchKey = (value) =>
   value
@@ -968,7 +985,8 @@ function box() {
   options()
   preview()
   form.onsubmit = submit(async () => {
-    const items = selected().map((b) => b.isbn || b.slot)
+    const items = selected().filter(b => !owned(b)).map(ownershipCode)
+    if (!items.length) { modal.close(); return toast("Already owned") }
     await update('own', { items, on: true }, 'Volumes marked owned')
     modal.close()
   })
@@ -1023,21 +1041,57 @@ function season() {
   })
 }
 const money = (n) => '£' + (n / 100).toFixed(2)
-function markButton(key, code) {
-  return `<button class="secondary" data-act="record" data-id="${esc(key)}" data-isbn="${esc(code)}">Reading, cost &amp; cover</button><button class="primary" data-act="feedOwn" data-id="${esc(key)}" data-isbn="${esc(code)}">${state.library.owned.includes(code) ? 'Mark missing' : 'Mark owned'}</button>`
+function markButton(key, code, confirmEdition = false) {
+  const done = state.library.owned.includes(code)
+  return `<div class="bookActions">
+    <button class="primary" data-act="feedOwn" data-id="${esc(key)}" data-isbn="${esc(code)}" aria-pressed="${done}">${done ? icon('circle-check',18) + 'Owned · Mark missing' : confirmEdition ? 'Confirm this edition' : 'Mark owned'}</button>
+    <button class="secondary" data-act="record" data-id="${esc(key)}" data-isbn="${esc(code)}">Reading, cost &amp; cover</button>
+  </div>`
 }
+
+// A blurred copy of the displayed artwork works even when the publisher
+// disallows canvas pixel reads. Follow the actual image through fallback loads.
+function tintCover() {
+  const cover = modal.querySelector('.bookArt .poster img')
+  const wash = modal.querySelector('.coverWash')
+  if (!cover || !wash) return
+  const paint = () => {
+    if (!cover.isConnected || !cover.naturalWidth) return
+    const copy = cover.cloneNode()
+    copy.removeAttribute('data-backups')
+    wash.replaceChildren(copy)
+  }
+  cover.addEventListener('load', paint)
+  if (cover.complete) paint()
+}
+
+function bookArt(book,key) {
+  return `<div class="bookArt"><div class="coverWash" aria-hidden="true"></div>
+    <div class="poster">${bookImage(book,false,key)}</div></div>`
+}
+
 function detail(key, isbn, checked = false) {
   const start = performance.now()
   const a = state.series[key],
     b = a.books.find((v) => v.isbn === isbn)
+  const alternatives = a.books.filter(v => v.kind === b.kind && v.n === b.n && v.isbn !== isbn)
+  const unassigned = alternatives.length && state.library.owned.includes('slot:' + volumeKey(key,b)) && ![b,...alternatives].some(owned)
+  const editions = alternatives.length ? `<div class="otherPrints"><small>Other editions</small>
+    ${alternatives.map(v => `<button class="secondary" data-act="detail" data-id="${esc(key)}" data-isbn="${v.isbn}">${v.isbn}${owned(v) ? ' · Owned' : ''}</button>`).join('')}</div>` : ''
   dialog(
     esc(a.title) + ' · ' + kind(b) + ' Vol. ' + esc(b.n),
-    `<div class="feature"><div class="poster">${bookImage(b,false,key)}</div><div>
-    <small>UK English print · ${formatDate(b.date)}</small><p id="synopsis">${esc(b.synopsis || 'Synopsis unavailable.')}</p>
-    <p>ISBN ${isbn}</p>${future(b) && !owned(b) ? '<small>Listed as upcoming. Mark owned only if you already have a copy.</small>' : ''}${markButton(key, isbn)} ${link(b.source, pub(b))}</div></div><h3>Compare UK prices</h3>
+    `<div class="bookSpread">${bookArt(b,key)}<div class="bookCopy">
+    <small>UK English print · ${formatDate(b.date)}</small>
+    <p id="synopsis">${esc(b.synopsis || 'Synopsis unavailable.')}</p>
+    <small>ISBN ${isbn}</small>
+    ${unassigned ? '<p>✓ Volume owned. Choose the ISBN printed on your copy.</p>' : ''}
+    ${future(b) && !owned(b) ? '<small>Listed as upcoming. Mark owned only if you already have a copy.</small>' : ''}
+    ${markButton(key, isbn, unassigned)}${editions}
+    ${link(b.source, pub(b))}</div></div><h3>Compare UK prices</h3>
  ${checkMenu(key, 'book-' + isbn)}<div id="quotes"><p>Checking UK shops…</p></div>
  <div class="extra">Check ISBN at ${link('https://www.waterstones.com/book/' + isbn, 'Waterstones')} ${id === 'deals' ? '' : amazonButton(isbn) + disclosure()}</div>`,
   )
+  tintCover()
   const el = $('#quotes')
   const synopsis = $('#synopsis')
   performance.measure('Volume detail', {start})
@@ -1229,8 +1283,11 @@ document.onclick = async (e) => {
       case 'offline': return offlineSettings()
       case 'gapMenu': {
         const gap = s.books.find(b => b.kind === k && b.n === el.dataset.n)
-        return dialog(names[k] + ' · Vol. ' + gap.n,
-          markButton(id, gap.slot) + '<p>Edition unverified. Ownership is saved by volume number.</p>' + checkMenu(id, 'gap-' + k + '-' + gap.n))
+        dialog(esc(s.title) + ' · ' + kind(gap) + ' Vol. ' + gap.n,
+          `<div class="bookSpread">${bookArt(gap,id)}<div class="bookCopy">
+            <p>Edition unverified. Ownership is saved by volume number.</p>${markButton(id,gap.slot)}
+          </div></div>` + checkMenu(id, 'gap-' + k + '-' + gap.n))
+        return tintCover()
       }
       case 'force':
         return await forceCheck(el)
@@ -1276,12 +1333,14 @@ document.onclick = async (e) => {
         undoKey = id
         state.library = await api('remove', {id, on:false})
         state.series[undoKey].removed = true
+        shopping = await api('shopping')
         modal.close()
         location.hash = 'library'
         return
       case 'restore':
         state.library = await api('restore', {id:undoKey, on:true})
         delete state.series[undoKey].removed
+        shopping = await api('shopping')
         undoKey = null
         return render()
       case 'more':
@@ -1439,16 +1498,16 @@ function dashboard() {
       for (const offer of dealList(book)) deals.push({key,label,price:offer.price,note:money(offer.price) + ' · ' + offer.shop})
     }
   }
-  const panel = (title, items, empty) => `<section><h3>${title}</h3>${items.slice(0,3).map(item =>
-    `<a href="#${esc(item.key)}">${esc(item.label)}<small>${esc(item.note)}</small></a>`).join('') || `<small>${empty}</small>`}</section>`
+  const panel = (title, items) => !items.length ? '' : `<section><h3>${title}</h3>${items.slice(0,3).map(item =>
+    `<a href="#${esc(item.key)}">${esc(item.label)}<small>${esc(item.note)}</small></a>`).join('')}</section>`
   const paid = Object.values(state.household.paid).reduce((sum,p) => sum+p,0)
   return `<div class="readerActions"><button class="secondary" data-act="people">${esc(readerName())}</button>
     <button class="secondary" data-act="wishlist">My wishlist</button>
     <button class="secondary" data-act="setup">Quick setup</button><small>${money(paid)} spent · household</small></div>
     ${state.library.following.length ? `<div class="overviewCards">
-    ${panel('Out soon',soon.sort(byDate),'No releases scheduled')}
-    ${panel('Nearly complete',close,'No series within three books')}
-    ${panel('Current deals',deals.sort((a,b) => a.price-b.price),'No recent deals · check Deals')}</div>` : '<p>Choose Quick setup to record the series and volumes on your shelf.</p>'}`
+    ${panel('Out soon',soon.sort(byDate))}
+    ${panel('Nearly complete',close)}
+    ${panel('Current deals',deals.sort((a,b) => a.price-b.price))}</div>` : '<p>Choose Quick setup to record the series and volumes on your shelf.</p>'}`
 }
 
 function people() {
@@ -1483,6 +1542,7 @@ function editRecord(key, code) {
   const book = [...series.books,...series.gaps].find(b => (b.isbn || b.slot) === code)
   const reader = readerName()
   const paid = state.household.paid[volumeKey(key,book)]
+  const original = {paid:paid ?? null, cover:state.household.covers?.[volumeKey(key,book)] || '', status:reading(key,book)}
   dialog(esc(series.title) + ' · Vol. ' + esc(book.n), `<form id="record">
     <label>${esc(reader)} · reading list<select name="status">${['','Wanted','Preordered','Reading','Read'].map(value =>
       `<option value="${value}" ${reading(key,book) === value ? 'selected' : ''}>${value || 'No status'}</option>`).join('')}</select></label>
@@ -1492,7 +1552,7 @@ function editRecord(key, code) {
     <small>Wanted books appear on your wishlist until owned. Saving leaves ownership unchanged.</small>
     <button class="primary">Save</button></form>`)
   $('#record').onsubmit = submit(async data => {
-    state.household = await api('household',{reader,volume:[key,book.kind,book.n],status:data.status, cover:data.cover,
+    state.household = await api('household',{reader,original,volume:[key,book.kind,book.n],status:data.status, cover:data.cover,
       paid:data.paid === '' ? null : Math.round(Number(data.paid)*100)})
     modal.close()
     render()
@@ -1503,7 +1563,7 @@ function wishlist() {
   const lines = []
   for (const [key,series] of Object.entries(state.series)) {
     if (removed(key)) continue
-    for (const book of [...series.books,...series.gaps]) {
+    for (const book of [...shelfBooks(series),...series.gaps]) {
       if (!owned(book) && reading(key,book) === 'Wanted')
         lines.push(series.title + ' · ' + kind(book) + ' Vol. ' + book.n + (book.isbn ? ' · ISBN ' + book.isbn : ''))
     }
